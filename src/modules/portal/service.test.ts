@@ -9,6 +9,7 @@ import {
   createPortalLink,
   getPortalData,
   listActivePortalLinks,
+  listPortalLinkViews,
   recordPortalAccess,
   resolvePortalToken,
   revokePortalLink,
@@ -279,5 +280,20 @@ describe("getPortalData", () => {
     const entry = data.entries.find((item) => item.id === entryId)!
     expect(entry.settlements).toHaveLength(1)
     expect(entry.settlements[0].bankTransaction).toBeNull()
+  })
+})
+
+describe("listPortalLinkViews", () => {
+  it("rebuilds the same fixed path every time, and only for who may copy", async () => {
+    const beneficiary = await newContact(orgA, "Link fixo")
+    const link = await createPortalLink(orgA.id, beneficiary.id, orgA.userId)
+
+    const first = await listPortalLinkViews(orgA.id, true)
+    const again = await listPortalLinkViews(orgA.id, true)
+    expect(first[beneficiary.id].path).toBe(`/f/${signPortalToken(link.id)}`)
+    expect(again[beneficiary.id].path).toBe(first[beneficiary.id].path)
+
+    const forViewer = await listPortalLinkViews(orgA.id, false)
+    expect(forViewer[beneficiary.id]).toMatchObject({ id: link.id, path: null })
   })
 })

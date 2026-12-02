@@ -5,8 +5,8 @@ import { listReceivablesForBeneficiary } from "@/modules/accounts/service"
 import type { AccountEntry } from "@/modules/accounts/types"
 import { listBeneficiaryPayoutsByEntry } from "@/modules/payouts/service"
 import { BusinessError, NotFound } from "@/shared/errors"
-import { verifyPortalToken } from "./token"
-import type { PortalAccess, PortalData, PortalLinkStatus } from "./types"
+import { isPortalConfigured, portalPath, verifyPortalToken } from "./token"
+import type { PortalAccess, PortalData, PortalLinkStatus, PortalLinkView } from "./types"
 
 // Portal do favorecido (RN-38): um link fixo por favorecido, sem login, que
 // mostra só leitura das contas a receber que o envolvem. Gerar e revogar são
@@ -56,6 +56,19 @@ export async function listActivePortalLinks(organizationId: string): Promise<Por
     })
     return links.map(toStatus)
   })
+}
+
+/**
+ * Os links ativos por contato, para as telas internas. Com `withPaths`, cada
+ * um leva o caminho /f/<token>, remontado agora — é o que torna o link fixo.
+ */
+export async function listPortalLinkViews(
+  organizationId: string,
+  withPaths: boolean,
+): Promise<Record<string, PortalLinkView>> {
+  const links = await listActivePortalLinks(organizationId)
+  const paths = withPaths && isPortalConfigured()
+  return Object.fromEntries(links.map((link) => [link.contactId, { ...link, path: paths ? portalPath(link.id) : null }]))
 }
 
 /** Cria o link do favorecido. Recusa se ele já tiver um ativo — revogue antes. */

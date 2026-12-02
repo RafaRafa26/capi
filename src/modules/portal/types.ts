@@ -11,6 +11,24 @@ export interface PortalLinkStatus {
   accessCount: number
 }
 
+/**
+ * O link como as telas internas o recebem: `path` (/f/<token>) só vai para
+ * quem pode copiar — administrador e operador — e só com a chave configurada.
+ */
+export interface PortalLinkView extends PortalLinkStatus {
+  path: string | null
+}
+
+/** O que a pessoa logada pode fazer com os links (RN-38). */
+export interface PortalPermissions {
+  /** O servidor tem PORTAL_LINK_SECRET — sem ela nada é gerado. */
+  configured: boolean
+  /** Copiar o link: administrador e operador. */
+  canCopy: boolean
+  /** Gerar e revogar: só administrador. */
+  canManage: boolean
+}
+
 /** Quem um token autêntico e não revogado abre. */
 export interface PortalAccess {
   linkId: string
