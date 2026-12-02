@@ -6,10 +6,14 @@ import {
   ArrowDownIcon,
   ArrowUpDownIcon,
   ArrowUpIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   DownloadIcon,
   FileSpreadsheetIcon,
   FileTextIcon,
   FilterIcon,
+  CheckIcon,
+  ReceiptTextIcon,
   MessageSquarePlusIcon,
   MessageSquareTextIcon,
   RepeatIcon,
@@ -22,6 +26,8 @@ import { EntryDetailSheet } from "@/components/accounts/entry-detail-sheet"
 import { EntryNotesDialog } from "@/components/accounts/entry-notes-dialog"
 import { FilterChip } from "@/components/accounts/filter-chip"
 import { PeriodFilter } from "@/components/accounts/period-filter"
+import { EmptyState } from "@/components/empty-state"
+import { Page, PageToolbar } from "@/components/page"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -31,6 +37,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   applyAccountsFilters,
@@ -75,12 +82,19 @@ const summaryDotColor: Record<"overdue" | "dueToday" | "upcoming" | "paid" | "to
   total: "var(--foreground)",
 }
 
+// Color only carries meaning when there is money in the bucket: a red
+// "R$ 0,00 vencidos" reads as an alarm that isn't there.
 const summaryValueClass: Record<"overdue" | "dueToday" | "upcoming" | "paid" | "total", string> = {
   overdue: "text-negative",
   dueToday: "",
   upcoming: "",
   paid: "text-positive",
   total: "",
+}
+
+function sortAria(active: boolean, direction: SortDirection): "ascending" | "descending" | undefined {
+  if (!active) return undefined
+  return direction === "asc" ? "ascending" : "descending"
 }
 
 type SummaryKey = "overdue" | "dueToday" | "upcoming" | "paid" | "total"
@@ -278,14 +292,41 @@ export function AccountsView({
   const periodRangeLabel =
     period.from && period.to ? `${formatDate(period.from)} – ${formatDate(period.to)}` : "Todo o período"
 
+  // Only the sorted column shows its arrow; the others reveal theirs on hover
+  // or focus, so the header row isn't a wall of icons (Carbon data table).
   function sortIcon(field: SortField) {
-    if (sortField !== field) return <ArrowUpDownIcon className="size-3.5 text-muted-foreground" />
+    if (sortField !== field)
+      return (
+        <ArrowUpDownIcon
+          aria-hidden
+          className="size-3.5 opacity-0 transition-opacity group-hover/sort:opacity-100 group-focus-visible/sort:opacity-100"
+        />
+      )
     return sortDirection === "asc" ? (
-      <ArrowUpIcon className="size-3.5" />
+      <ArrowUpIcon aria-hidden className="size-3.5" />
     ) : (
-      <ArrowDownIcon className="size-3.5" />
+      <ArrowDownIcon aria-hidden className="size-3.5" />
     )
   }
+
+  function sortButton(field: SortField, label: string, className?: string) {
+    return (
+      <button
+        type="button"
+        onClick={() => toggleSort(field)}
+        className={cn(
+          "group/sort -mx-1 flex items-center gap-1 rounded-md px-1 py-0.5 hover:text-foreground",
+          sortField === field && "font-semibold text-foreground",
+          className,
+        )}
+      >
+        {label}
+        {sortIcon(field)}
+      </button>
+    )
+  }
+
+  const hasFilters = search !== "" || activeChipKeys.length > 0 || status !== null
 
   function handleGoToPage() {
     const parsed = Number(goToPageInput)
@@ -305,25 +346,27 @@ export function AccountsView({
   const pageItems = buildPageItems(currentPage, pages)
 
   return (
-    <div className="mx-auto flex w-full max-w-290 flex-col gap-5 px-6 pt-7">
-      <div className="flex flex-wrap items-end gap-2.5">
+    <Page>
+      <PageToolbar>
         <PeriodFilter value={period} onChange={handlePeriodChange} today={today} />
 
-        <div className="flex flex-col gap-1">
-          <span className="text-xs text-transparent select-none">Busca</span>
-          <div className="relative">
-            <SearchIcon className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Buscar por nome ou descrição..."
-              className="h-8.5 w-65 pl-8"
-              value={search}
-              onChange={(event) => handleSearchChange(event.target.value)}
-            />
-          </div>
+        <div className="relative w-full sm:w-65">
+          <SearchIcon
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            type="search"
+            aria-label="Buscar lançamentos"
+            placeholder="Buscar por nome ou descrição"
+            className="pl-8"
+            value={search}
+            onChange={(event) => handleSearchChange(event.target.value)}
+          />
         </div>
 
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" className="h-8.5" />}>
+          <DropdownMenuTrigger render={<Button variant="outline" />}>
             <FilterIcon />
             Mais filtros
           </DropdownMenuTrigger>
@@ -331,14 +374,16 @@ export function AccountsView({
             {availableChipKeys.map((key) => (
               <DropdownMenuItem key={key} onClick={() => addChip(key)}>
                 {chipLabel[key]}
-                {(chips[key]?.length ?? 0) > 0 && <span className="ml-auto text-xs">✓</span>}
+                {(chips[key]?.length ?? 0) > 0 && (
+                  <CheckIcon className="ml-auto" aria-label="Filtro aplicado" />
+                )}
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
 
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" className="ml-auto h-8.5" />}>
+          <DropdownMenuTrigger render={<Button variant="outline" className="ml-auto" />}>
             <DownloadIcon />
             Exportar
           </DropdownMenuTrigger>
@@ -354,7 +399,7 @@ export function AccountsView({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      </div>
+      </PageToolbar>
 
       {activeChipKeys.length > 0 && (
         <div className="flex flex-col gap-1.5">
@@ -373,19 +418,19 @@ export function AccountsView({
                 allowSelectAll={key === "contact" || key === "client"}
               />
             ))}
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
-            >
-              <Trash2Icon className="size-3.5" />
+            <Button variant="ghost" size="sm" onClick={clearFilters} className="text-muted-foreground">
+              <Trash2Icon />
               Limpar filtros
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
-      <div className="flex flex-wrap gap-1 rounded-xl bg-muted p-1">
+      <div
+        role="group"
+        aria-label="Filtrar por situação"
+        className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 sm:flex sm:flex-wrap"
+      >
         {summaryCells.map((cell) => {
           const isTotal = cell.key === "total"
           const isActive = isTotal
@@ -396,23 +441,34 @@ export function AccountsView({
             <button
               key={cell.key}
               type="button"
+              aria-pressed={isActive}
               onClick={() => (isTotal ? updateParams({ card: null }) : toggleStatus(cell.key as Exclude<SummaryKey, "total">))}
               className={cn(
-                "flex min-w-37.5 flex-1 flex-col gap-1 rounded-lg px-3 py-2 text-left transition-all",
+                "flex min-w-0 flex-1 flex-col gap-1 rounded-lg px-3 py-2 text-left transition-[background-color,box-shadow] sm:min-w-37.5",
+                isTotal && "col-span-2 sm:col-span-1",
                 isActive ? "bg-card shadow-sm ring-1 ring-border" : "hover:bg-card/50",
               )}
             >
               <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1.5">
                   <span
+                    aria-hidden
                     className="size-2 shrink-0 rounded-full"
                     style={{ backgroundColor: summaryDotColor[cell.key] }}
                   />
                   {cell.label}
                 </span>
-                <span>{data.count}</span>
+                <span className="tabular-nums">
+                  {data.count}
+                  <span className="sr-only"> {data.count === 1 ? "lançamento" : "lançamentos"}</span>
+                </span>
               </span>
-              <span className={cn("text-lg font-semibold", summaryValueClass[cell.key])}>
+              <span
+                className={cn(
+                  "truncate text-lg font-semibold tabular-nums",
+                  data.total !== 0 && summaryValueClass[cell.key],
+                )}
+              >
                 {formatBRL(data.total)}
               </span>
             </button>
@@ -420,198 +476,195 @@ export function AccountsView({
         })}
       </div>
 
+      {filteredEntries.length === 0 ? (
+        hasFilters ? (
+          <EmptyState
+            icon={<SearchIcon />}
+            title="Nenhum lançamento com esses filtros"
+            description="Ajuste a busca, a situação ou os filtros, ou amplie o período de vencimento."
+            action={
+              <Button
+                variant="outline"
+                onClick={() => {
+                  clearFilters()
+                  updateParams({ card: null })
+                }}
+              >
+                Limpar filtros
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={<ReceiptTextIcon />}
+            title={`Nenhuma conta ${kind === "rec" ? "a receber" : "a pagar"} neste período`}
+            description={
+              kind === "rec"
+                ? "Registre uma venda pelo botão Registrar ou escolha outro período de vencimento."
+                : "Registre uma despesa pelo botão Registrar ou escolha outro período de vencimento."
+            }
+          />
+        )
+      ) : (
       <div className="flex flex-col gap-2">
-        <p className="text-[12.5px] text-muted-foreground">{filteredEntries.length} lançamentos</p>
+        <p className="text-xs text-muted-foreground" aria-live="polite">
+          {filteredEntries.length} {filteredEntries.length === 1 ? "lançamento" : "lançamentos"}
+        </p>
 
-        <div className="rounded-xl border">
-          <table className="w-full table-fixed border-collapse text-sm">
-            <thead className="sticky top-0 z-10 bg-background">
-              <tr className="h-10 border-b text-xs text-muted-foreground">
-                <th className="w-26 px-3 text-left font-medium">
-                  <button
-                    type="button"
-                    onClick={() => toggleSort("dueDate")}
-                    className={cn(
-                      "flex items-center gap-1",
-                      sortField === "dueDate" && "font-semibold text-foreground",
-                    )}
-                  >
-                    Vencimento
-                    {sortIcon("dueDate")}
-                  </button>
-                </th>
-                <th className="w-26 px-3 text-left font-medium">{config.paymentColumnLabel}</th>
-                <th className="px-3 text-left font-medium">
-                  <button
-                    type="button"
-                    onClick={() => toggleSort("description")}
-                    className={cn(
-                      "flex items-center gap-1",
-                      sortField === "description" && "font-semibold text-foreground",
-                    )}
-                  >
-                    Resumo do lançamento
-                    {sortIcon("description")}
-                  </button>
-                </th>
-                <th className="w-29 px-3 text-right font-medium">
-                  <button
-                    type="button"
-                    onClick={() => toggleSort("amount")}
-                    className={cn(
-                      "ml-auto flex items-center gap-1",
-                      sortField === "amount" && "font-semibold text-foreground",
-                    )}
-                  >
-                    Total
-                    {sortIcon("amount")}
-                  </button>
-                </th>
-                <th className="w-29 px-3 text-right font-medium">{config.amountColumnLabel}</th>
-                <th className="w-30 px-3 text-left font-medium">Situação</th>
-                <th className="w-12 px-1">
-                  <span className="sr-only">Acompanhamento</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {pageEntries.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-16 text-center text-sm text-muted-foreground">
-                    Nenhum lançamento neste filtro.
-                  </td>
-                </tr>
-              ) : (
-                pageEntries.map((entry) => {
-                  const entryStatus = deriveStatus(entry, today)
-                  const title = entry.installment ? `${entry.installment} - ${entry.description}` : entry.description
-                  const hasFollowUp = entry.marker !== null || entry.notes !== null
-                  return (
-                    <tr
-                      key={entry.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => setDetailEntryId(entry.id)}
-                      onKeyDown={(event) => {
-                        if (event.key !== "Enter" && event.key !== " ") return
-                        event.preventDefault()
-                        setDetailEntryId(entry.id)
-                      }}
-                      className="min-h-15 cursor-pointer border-b text-[13px] hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
-                    >
-                      <td className="px-3 py-3 tabular-nums">{formatDate(entry.dueDate)}</td>
-                      <td className="px-3 py-3 tabular-nums text-muted-foreground">
-                        {entry.paidAt ? formatDate(entry.paidAt) : config.emptyPaymentDate}
-                      </td>
-                      <td className="px-3 py-3">
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          {entry.contract?.modality === "RECURRING" && (
-                            <Tooltip>
-                              <TooltipTrigger render={<span className="shrink-0" />}>
-                                <RepeatIcon className="size-3.5 text-muted-foreground" />
-                              </TooltipTrigger>
-                              <TooltipContent>Recorrente</TooltipContent>
-                            </Tooltip>
-                          )}
-                          <p className="truncate font-medium">{title}</p>
-                        </div>
-                        <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
-                          <span className="flex items-center gap-1.5">
-                            <span
-                              className="size-1.75 shrink-0 rounded-full"
-                              style={{ backgroundColor: categoryColor(entry.categoryId) }}
-                            />
-                            {entry.categoryName}
-                          </span>
-                          <span className="truncate">{entry.contactName}</span>
-                          {entry.marker && (
-                            <span
-                              className="inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[11px] font-medium"
-                              style={markerBadgeStyle(entry.marker.color)}
-                            >
-                              {entry.marker.name}
-                            </span>
-                          )}
-                        </div>
-                        {entry.notes && (
-                          <p className="mt-1 truncate text-xs text-muted-foreground italic" title={entry.notes}>
-                            {entry.notes}
-                          </p>
-                        )}
-                      </td>
-                      <td className="px-3 py-3 text-right tabular-nums">
-                        {formatBRL(adjustedTotal(entry))}
-                      </td>
-                      <td className="px-3 py-3 text-right font-semibold tabular-nums">
-                        {formatBRL(Math.max(0, entry.amount - entry.settledAmount))}
-                      </td>
-                      <td className="px-3 py-3">
-                        <span
-                          className="inline-flex h-5.5 items-center rounded-full bg-muted px-2 text-xs font-medium text-muted-foreground"
-                          style={statusBadgeStyle[entryStatus]}
-                        >
-                          {statusLabel(entryStatus, kind)}
-                        </span>
-                      </td>
-                      <td
-                        className="px-1 py-3 text-center"
-                        // The row itself opens the detail Sheet — keep clicks
-                        // (and Enter/Space) on this button to the dialog.
-                        onClick={(event) => event.stopPropagation()}
-                        onKeyDown={(event) => event.stopPropagation()}
-                      >
+        {/* min-w: on a phone the table scrolls sideways instead of crushing columns. */}
+        <Table className="min-w-190 table-fixed">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-28" aria-sort={sortAria(sortField === "dueDate", sortDirection)}>
+                {sortButton("dueDate", "Vencimento")}
+              </TableHead>
+              <TableHead className="w-28">{config.paymentColumnLabel}</TableHead>
+              <TableHead aria-sort={sortAria(sortField === "description", sortDirection)}>
+                {sortButton("description", "Resumo do lançamento")}
+              </TableHead>
+              <TableHead className="w-32 text-right" aria-sort={sortAria(sortField === "amount", sortDirection)}>
+                {sortButton("amount", "Total", "ml-auto")}
+              </TableHead>
+              <TableHead className="w-32 text-right">{config.amountColumnLabel}</TableHead>
+              <TableHead className="w-30">Situação</TableHead>
+              <TableHead className="w-12 px-1">
+                <span className="sr-only">Acompanhamento</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {pageEntries.map((entry) => {
+              const entryStatus = deriveStatus(entry, today)
+              const title = entry.installment ? `${entry.installment} - ${entry.description}` : entry.description
+              const hasFollowUp = entry.marker !== null || entry.notes !== null
+              return (
+                // The whole row is a mouse target; keyboard and screen-reader
+                // users reach the same action through the title button, so the
+                // row keeps its table semantics.
+                <TableRow
+                  key={entry.id}
+                  onClick={() => setDetailEntryId(entry.id)}
+                  className="cursor-pointer has-[button[data-row-action]:focus-visible]:bg-muted/50"
+                >
+                  <TableCell className="py-3">{formatDate(entry.dueDate)}</TableCell>
+                  <TableCell className="py-3 text-muted-foreground">
+                    {entry.paidAt ? formatDate(entry.paidAt) : config.emptyPaymentDate}
+                  </TableCell>
+                  <TableCell className="py-3">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      {entry.contract?.modality === "RECURRING" && (
                         <Tooltip>
-                          <TooltipTrigger
-                            render={
-                              <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label={hasFollowUp ? "Editar acompanhamento" : "Adicionar acompanhamento"}
-                                className={cn(!hasFollowUp && "text-muted-foreground")}
-                                onClick={() => setNotesEntryId(entry.id)}
-                              />
-                            }
-                          >
-                            {hasFollowUp ? <MessageSquareTextIcon /> : <MessageSquarePlusIcon />}
+                          <TooltipTrigger render={<span className="shrink-0" />}>
+                            <RepeatIcon className="size-3.5 text-muted-foreground" aria-label="Recorrente" />
                           </TooltipTrigger>
-                          <TooltipContent>{hasFollowUp ? "Editar acompanhamento" : "Adicionar acompanhamento"}</TooltipContent>
+                          <TooltipContent>Recorrente</TooltipContent>
                         </Tooltip>
-                      </td>
-                    </tr>
-                  )
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                      )}
+                      <button
+                        type="button"
+                        data-row-action
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          setDetailEntryId(entry.id)
+                        }}
+                        className="min-w-0 truncate rounded-sm text-left font-medium focus-visible:underline"
+                      >
+                        {title}
+                      </button>
+                    </div>
+                    <div className="mt-1 flex min-w-0 items-center gap-3 text-xs text-muted-foreground">
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        <span
+                          aria-hidden
+                          className="size-1.75 shrink-0 rounded-full"
+                          style={{ backgroundColor: categoryColor(entry.categoryId) }}
+                        />
+                        {entry.categoryName}
+                      </span>
+                      <span className="truncate">{entry.contactName}</span>
+                      {entry.marker && (
+                        <span
+                          className="inline-flex h-5 shrink-0 items-center rounded-full px-2 text-caption font-medium"
+                          style={markerBadgeStyle(entry.marker.color)}
+                        >
+                          {entry.marker.name}
+                        </span>
+                      )}
+                    </div>
+                    {entry.notes && (
+                      <p className="mt-1 truncate text-xs text-muted-foreground italic" title={entry.notes}>
+                        {entry.notes}
+                      </p>
+                    )}
+                  </TableCell>
+                  <TableCell className="py-3 text-right">{formatBRL(adjustedTotal(entry))}</TableCell>
+                  <TableCell className="py-3 text-right font-semibold">
+                    {formatBRL(Math.max(0, entry.amount - entry.settledAmount))}
+                  </TableCell>
+                  <TableCell className="py-3">
+                    <span
+                      className="inline-flex h-5.5 items-center rounded-full bg-muted px-2 text-xs font-medium text-muted-foreground"
+                      style={statusBadgeStyle[entryStatus]}
+                    >
+                      {statusLabel(entryStatus, kind)}
+                    </span>
+                  </TableCell>
+                  <TableCell
+                    className="px-1 py-3 text-center"
+                    // The row itself opens the detail Sheet — keep clicks on
+                    // this button to the dialog.
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={hasFollowUp ? "Editar acompanhamento" : "Adicionar acompanhamento"}
+                            className={cn(!hasFollowUp && "text-muted-foreground")}
+                            onClick={() => setNotesEntryId(entry.id)}
+                          />
+                        }
+                      >
+                        {hasFollowUp ? <MessageSquareTextIcon /> : <MessageSquarePlusIcon />}
+                      </TooltipTrigger>
+                      <TooltipContent>{hasFollowUp ? "Editar acompanhamento" : "Adicionar acompanhamento"}</TooltipContent>
+                    </Tooltip>
+                  </TableCell>
+                </TableRow>
+              )
+            })}
+          </TableBody>
+        </Table>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted p-3.5">
+        <div className="flex flex-col gap-3 rounded-xl bg-muted p-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-semibold">Totais do período</p>
             <p className="text-xs text-muted-foreground">{periodRangeLabel}</p>
           </div>
-          <div className="flex items-center gap-8">
-            <div className="text-right">
-              <p className="text-xs text-muted-foreground">Total</p>
-              <p className="font-semibold">{formatBRL(summary.total.total)}</p>
+          <dl className="grid grid-cols-3 gap-4 sm:flex sm:items-center sm:gap-8">
+            <div className="sm:text-right">
+              <dt className="text-xs text-muted-foreground">Total</dt>
+              <dd className="font-semibold tabular-nums">{formatBRL(summary.total.total)}</dd>
             </div>
-            <div className="text-right">
-              <p className="text-xs text-muted-foreground">{config.summaryPaidLabel}</p>
-              <p className="font-semibold">{formatBRL(summary.paid.total)}</p>
+            <div className="sm:text-right">
+              <dt className="text-xs text-muted-foreground">{config.summaryPaidLabel}</dt>
+              <dd className="font-semibold tabular-nums">{formatBRL(summary.paid.total)}</dd>
             </div>
-            <div className="text-right">
-              <p className="text-xs text-muted-foreground">Em aberto</p>
-              <p className="font-semibold">
+            <div className="sm:text-right">
+              <dt className="text-xs text-muted-foreground">Em aberto</dt>
+              <dd className="font-semibold tabular-nums">
                 {formatBRL(summary.overdue.total + summary.dueToday.total + summary.upcoming.total)}
-              </p>
+              </dd>
             </div>
-          </div>
+          </dl>
         </div>
 
-        <div className="grid grid-cols-1 items-center gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 items-center gap-3 pt-1 md:grid-cols-3">
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Select value={String(pageSize)} onValueChange={(value) => value && setPageSize(value)}>
-              <SelectTrigger className="w-fit">
+              <SelectTrigger className="w-fit" aria-label="Registros por página">
                 <SelectValue>{(value: string) => value}</SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -622,31 +675,38 @@ export function AccountsView({
                 ))}
               </SelectContent>
             </Select>
-            Registros por página
+            <span aria-hidden>Registros por página</span>
           </div>
 
-          <div className="flex flex-col items-center gap-1">
+          <nav aria-label="Paginação" className="flex flex-col items-center gap-1">
             <div className="flex items-center gap-1">
-              <Button variant="outline" size="sm" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>
-                ‹ Anterior
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={currentPage <= 1}
+                onClick={() => setPage(currentPage - 1)}
+                aria-label="Página anterior"
+              >
+                <ChevronLeftIcon />
+                <span className="hidden sm:inline">Anterior</span>
               </Button>
               {pageItems.map((item, index) =>
                 item === "ellipsis" ? (
-                  <span key={`ellipsis-${index}`} className="px-1.5 text-sm text-muted-foreground">
+                  <span key={`ellipsis-${index}`} aria-hidden className="px-1.5 text-sm text-muted-foreground">
                     …
                   </span>
                 ) : (
-                  <button
+                  <Button
                     key={item}
-                    type="button"
+                    variant={item === currentPage ? "secondary" : "ghost"}
+                    size="icon-sm"
+                    aria-label={`Página ${item}`}
+                    aria-current={item === currentPage ? "page" : undefined}
                     onClick={() => setPage(item)}
-                    className={cn(
-                      "flex size-7 items-center justify-center rounded-md text-sm",
-                      item === currentPage ? "bg-muted font-medium" : "hover:bg-muted",
-                    )}
+                    className="tabular-nums"
                   >
                     {item}
-                  </button>
+                  </Button>
                 ),
               )}
               <Button
@@ -654,32 +714,39 @@ export function AccountsView({
                 size="sm"
                 disabled={currentPage >= pages}
                 onClick={() => setPage(currentPage + 1)}
+                aria-label="Próxima página"
               >
-                Próximo ›
+                <span className="hidden sm:inline">Próxima</span>
+                <ChevronRightIcon />
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Mostrando {pageStart} – {pageEnd} de {filteredEntries.length} registros
+            <p className="text-xs text-muted-foreground tabular-nums">
+              Mostrando {pageStart}–{pageEnd} de {filteredEntries.length}
             </p>
-          </div>
+          </nav>
 
-          <div className="flex items-center justify-end gap-2 text-sm text-muted-foreground">
-            Ir para página
-            <Input
-              type="number"
-              min={1}
-              max={pages}
-              value={goToPageInput}
-              onChange={(event) => setGoToPageInput(event.target.value)}
-              onKeyDown={(event) => event.key === "Enter" && handleGoToPage()}
-              className="w-14"
-            />
-            <Button variant="outline" size="sm" onClick={handleGoToPage}>
-              Ok
-            </Button>
-          </div>
+          {pages > 1 && (
+            <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground md:justify-end">
+              <label htmlFor="go-to-page">Ir para página</label>
+              <Input
+                id="go-to-page"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={pages}
+                value={goToPageInput}
+                onChange={(event) => setGoToPageInput(event.target.value)}
+                onKeyDown={(event) => event.key === "Enter" && handleGoToPage()}
+                className="w-16"
+              />
+              <Button variant="outline" size="sm" onClick={handleGoToPage}>
+                Ir
+              </Button>
+            </div>
+          )}
         </div>
       </div>
+      )}
 
       <EntryDetailSheet
         entry={detailEntry}
@@ -709,6 +776,6 @@ export function AccountsView({
         categories={categories}
         bankAccounts={bankAccounts}
       />
-    </div>
+    </Page>
   )
 }

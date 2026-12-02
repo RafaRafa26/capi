@@ -40,7 +40,7 @@ export function NewContactDialog() {
   const [open, setOpen] = React.useState(false)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button size="sm" />}>
+      <DialogTrigger render={<Button />}>
         <PlusIcon />
         Novo contato
       </DialogTrigger>
@@ -55,7 +55,7 @@ export function EditContactDialog({ contact }: { contact: Contact }) {
   const [open, setOpen] = React.useState(false)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="ghost" size="icon-xs" aria-label={`Editar ${contact.name}`} />}>
+      <DialogTrigger render={<Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`Editar ${contact.name}`} />}>
         <PencilIcon />
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">

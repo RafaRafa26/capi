@@ -43,7 +43,7 @@ export function NewBankAccountDialog({
   const [open, setOpen] = React.useState(false)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button size="sm" />}>
+      <DialogTrigger render={<Button />}>
         <PlusIcon />
         Nova conta
       </DialogTrigger>
@@ -63,7 +63,7 @@ export function EditBankAccountDialog({ bankAccount }: { bankAccount: BankAccoun
   const [open, setOpen] = React.useState(false)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="ghost" size="icon-xs" aria-label={`Editar ${bankAccount.name}`} />}>
+      <DialogTrigger render={<Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`Editar ${bankAccount.name}`} />}>
         <PencilIcon />
       </DialogTrigger>
       <DialogContent>

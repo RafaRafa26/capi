@@ -111,7 +111,7 @@ export function AllocationEditor({
                 : [{ id: crypto.randomUUID(), beneficiaryId: "", value: mode === "PERCENTAGE" ? 100 : base }],
           })
         }
-        className="flex w-full items-center gap-2 rounded-lg border border-dashed px-3 py-2.5 text-left text-sm font-medium text-primary transition-colors outline-none hover:border-primary hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 dark:text-capi-lilac"
+        className="flex w-full items-center gap-2 rounded-lg border border-dashed px-3 py-2.5 text-left text-sm font-medium text-link transition-colors outline-none hover:border-primary hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <PlusIcon className="size-4" />
         Adicionar repasse
@@ -277,7 +277,7 @@ export function AllocationEditor({
           type="button"
           variant="ghost"
           size="sm"
-          className="text-primary dark:text-capi-lilac"
+          className="text-link"
           onClick={() => setRows([...rows, { id: crypto.randomUUID(), beneficiaryId: "", value: 0 }])}
         >
           <PlusIcon />

@@ -226,18 +226,19 @@ export function BankAccountsWorkspace({
   )
 
   return (
-    <div className="flex w-full flex-1">
+    <div className="flex w-full flex-1 flex-col md:flex-row">
       {/* O <aside> estica junto com a página só pra borda acompanhar a altura
           total; quem fica preso na viewport é o wrapper sticky de dentro, que
           tem altura de conteúdo — é essa folga que faz o sticky não escorregar
           no fim da rolagem. */}
-      <aside className="w-72 shrink-0 border-r">
-        <div className="sticky top-16 flex max-h-[calc(100svh-6rem)] flex-col gap-1 overflow-y-auto p-3">
+      <aside aria-label="Contas bancárias" className="shrink-0 border-b md:w-72 md:border-r md:border-b-0">
+        <div className="flex flex-col gap-1 p-3 md:sticky md:top-(--app-header-height) md:max-h-[calc(100svh-6rem)] md:overflow-y-auto">
           <p className="px-2 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">Contas bancárias</p>
           {accounts.map((account) => (
             <button
               key={account.id}
               type="button"
+              aria-current={selectedId === account.id ? "true" : undefined}
               onClick={() => selectAccount(account.id)}
               className={cn(
                 "flex shrink-0 flex-col gap-0.5 rounded-lg px-3 py-2 text-left transition-colors hover:bg-muted/50",
@@ -260,7 +261,7 @@ export function BankAccountsWorkspace({
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-4 p-6">
+      <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 sm:p-6">
         {!selectedAccount ? (
           <p className="py-8 text-center text-sm text-muted-foreground">Cadastre uma conta bancária para começar.</p>
         ) : (
@@ -273,11 +274,13 @@ export function BankAccountsWorkspace({
                 </p>
               </div>
               <div className="flex items-center gap-1">
-                <Button variant="outline" size="icon-sm" onClick={() => shiftMonth(-1)}>
+                <Button variant="outline" size="icon-sm" aria-label="Mês anterior" onClick={() => shiftMonth(-1)}>
                   <ChevronLeftIcon />
                 </Button>
-                <span className="w-36 text-center text-sm font-medium capitalize">{formatMonthYear(selectedMonth)}</span>
-                <Button variant="outline" size="icon-sm" onClick={() => shiftMonth(1)}>
+                <span aria-live="polite" className="w-36 text-center text-sm font-medium first-letter:uppercase">
+                  {formatMonthYear(selectedMonth)}
+                </span>
+                <Button variant="outline" size="icon-sm" aria-label="Próximo mês" onClick={() => shiftMonth(1)}>
                   <ChevronRightIcon />
                 </Button>
               </div>
@@ -291,7 +294,7 @@ export function BankAccountsWorkspace({
                   <CardHeader className="flex flex-col items-stretch border-b p-0! sm:flex-row">
                     <div className="flex flex-1 flex-col justify-center gap-1 px-6 pt-4 pb-3 sm:py-0!">
                       <CardTitle>Movimentação</CardTitle>
-                      <CardDescription className="capitalize">Saldo dia a dia em {formatMonthYear(selectedMonth)}</CardDescription>
+                      <CardDescription>Saldo dia a dia em {formatMonthYear(selectedMonth)}</CardDescription>
                     </div>
                     <div className="flex">
                       {(Object.keys(chartConfig) as ChartSeries[]).map((key) => (
@@ -299,6 +302,7 @@ export function BankAccountsWorkspace({
                           key={key}
                           type="button"
                           data-active={activeSeries === key}
+                          aria-pressed={activeSeries === key}
                           className="relative z-30 flex flex-1 flex-col justify-center gap-1 border-t px-6 py-4 text-left even:border-l data-[active=true]:bg-muted/50 sm:border-t-0 sm:border-l sm:px-8 sm:py-6"
                           onClick={() => setActiveSeries(key)}
                         >
@@ -374,8 +378,9 @@ export function BankAccountsWorkspace({
                   </DropdownMenu>
                 </div>
 
-                <div className="rounded-lg border">
-                  <div className="grid grid-cols-[120px_20px_1fr_140px_140px_28px] gap-4 border-b px-4 py-3 text-sm font-medium text-muted-foreground">
+                {/* Scrolls sideways on a phone instead of crushing the columns. */}
+                <div className="overflow-x-auto rounded-xl border">
+                  <div className="grid h-10 min-w-160 grid-cols-[120px_20px_1fr_140px_140px_28px] items-center gap-4 border-b px-4 text-xs font-medium text-muted-foreground">
                     <div>Data</div>
                     <div />
                     <div>Descrição</div>
@@ -383,7 +388,7 @@ export function BankAccountsWorkspace({
                     <div className="text-right">Saldo</div>
                     <div />
                   </div>
-                  <div className="divide-y">
+                  <div className="min-w-160 divide-y">
                     {/* Ponto de partida do mês: o saldo no último dia do mês anterior. */}
                     <div className="grid grid-cols-[120px_20px_1fr_140px_140px_28px] items-center gap-4 px-4 py-3 text-muted-foreground">
                       <div className="text-sm">{formatDate(view.openingDate)}</div>

@@ -454,7 +454,7 @@ const ReconciliationRow = React.memo(function ReconciliationRow({
               <button
                 type="button"
                 onClick={() => setSuggestionDismissed(true)}
-                className="shrink-0 rounded-md border px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+                className="shrink-0 rounded-md border px-2 py-0.5 text-caption font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
               >
                 Desvincular
               </button>
@@ -493,7 +493,7 @@ const ReconciliationRow = React.memo(function ReconciliationRow({
               <button
                 type="button"
                 onClick={() => onOpenModal(transacao.id)}
-                className="shrink-0 rounded-md border px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+                className="shrink-0 rounded-md border px-2 py-0.5 text-caption font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
               >
                 Buscar / Criar Vários
               </button>

@@ -6,6 +6,7 @@ import {
   overviewChartClassName,
   overviewGridClassName,
 } from "@/components/overview/layout"
+import { Page } from "@/components/page"
 import { Skeleton } from "@/components/ui/skeleton"
 
 /**
@@ -16,27 +17,27 @@ import { Skeleton } from "@/components/ui/skeleton"
  */
 export function PageSkeleton() {
   return (
-    <div className="flex flex-1 flex-col gap-4 p-4" aria-busy="true" aria-label="Carregando">
-      <Skeleton className="h-8.5 w-48" />
+    <Page aria-busy="true" aria-label="Carregando">
+      <Skeleton className="h-8 w-48" />
       <div className="flex flex-col gap-2 rounded-xl border p-3">
         {Array.from({ length: 8 }, (_, i) => (
           <Skeleton key={i} className="h-10 w-full" />
         ))}
       </div>
-    </div>
+    </Page>
   )
 }
 
 /** Mirrors AccountsView's layout (filters, summary cards, table) so nothing jumps when it loads. */
 export function AccountsPageSkeleton() {
   return (
-    <div className="mx-auto flex w-full max-w-290 flex-col gap-5 px-6 pt-7" aria-busy="true" aria-label="Carregando">
+    <Page aria-busy="true" aria-label="Carregando">
       {/* pt-5: room for the "Vencimento" label AccountsView shows above its filters. */}
-      <div className="flex flex-wrap items-end gap-2.5 pt-5">
-        <Skeleton className="h-8.5 w-44" />
-        <Skeleton className="h-8.5 w-65" />
-        <Skeleton className="h-8.5 w-32" />
-        <Skeleton className="ml-auto h-8.5 w-28" />
+      <div className="flex flex-wrap items-end gap-2 pt-5">
+        <Skeleton className="h-8 w-44" />
+        <Skeleton className="h-8 w-65" />
+        <Skeleton className="h-8 w-32" />
+        <Skeleton className="ml-auto h-8 w-28" />
       </div>
 
       <div className="flex flex-wrap gap-1 rounded-xl bg-muted p-1">
@@ -67,7 +68,7 @@ export function AccountsPageSkeleton() {
           ))}
         </div>
       </div>
-    </div>
+    </Page>
   )
 }
 
@@ -136,8 +137,8 @@ export function BankAccountStatementSkeleton() {
 /** Mirrors BankAccountsWorkspace (accounts sidebar + the selected account's extrato) so nothing jumps when it loads. */
 export function BankAccountsPageSkeleton() {
   return (
-    <div className="flex w-full flex-1" aria-busy="true" aria-label="Carregando">
-      <aside className="w-72 shrink-0 border-r">
+    <div className="flex w-full flex-1 flex-col md:flex-row" aria-busy="true" aria-label="Carregando">
+      <aside className="shrink-0 border-b md:w-72 md:border-r md:border-b-0">
         <div className="flex flex-col gap-1 p-3">
           <Skeleton className="mx-2 mb-2 h-3 w-28" />
           {Array.from({ length: 4 }, (_, i) => (
@@ -149,7 +150,7 @@ export function BankAccountsPageSkeleton() {
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-4 p-6">
+      <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-col gap-1.5">
             <Skeleton className="h-4 w-28" />
@@ -198,7 +199,7 @@ export function OverviewPageSkeleton() {
   return (
     <div className={overviewGridClassName} aria-busy="true" aria-label="Carregando">
       <div className={`flex flex-col rounded-xl border bg-card px-4 pt-3.5 pb-3 ${overviewBalanceClassName}`}>
-        <span className="text-[12.5px] text-muted-foreground">Saldo atual</span>
+        <span className="text-xs text-muted-foreground">Saldo atual</span>
         <Skeleton className="mt-1 mb-3 h-[35px] w-48" />
         {Array.from({ length: 2 }, (_, i) => (
           <div key={i} className="flex min-h-10 items-center justify-between gap-3 border-t">

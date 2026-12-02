@@ -73,7 +73,7 @@ export function PeriodFilter({
   return (
     <div className="flex flex-col gap-1">
       {label !== null && <span className="text-xs text-muted-foreground">{label}</span>}
-      <div className="flex h-[34px] items-stretch overflow-hidden rounded-lg border border-input">
+      <div className="flex h-8 items-stretch overflow-hidden rounded-lg border border-input">
         <button
           type="button"
           aria-label="Período anterior"

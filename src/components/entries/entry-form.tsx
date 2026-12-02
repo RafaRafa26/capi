@@ -119,7 +119,7 @@ function isApplePlatform() {
 
 function Kbd({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="rounded border border-b-2 bg-background px-1.5 font-mono text-[11px] text-muted-foreground">
+    <kbd className="rounded border border-b-2 bg-background px-1.5 font-mono text-caption text-muted-foreground">
       {children}
     </kbd>
   )
@@ -728,7 +728,7 @@ export function EntryForm({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="text-primary dark:text-capi-lilac"
+                    className="text-link"
                     aria-expanded={editingInstallments}
                     onClick={() => setEditingInstallments((open) => !open)}
                   >

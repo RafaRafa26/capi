@@ -13,6 +13,7 @@ import {
   revokeInvitationAction,
 } from "@/app/o/[orgId]/(app)/members/actions"
 import { Badge } from "@/components/ui/badge"
+import { Page, PageSection, PageToolbar } from "@/components/page"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -139,7 +140,7 @@ function InviteMemberDialog() {
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger render={<Button size="sm" />}>
+      <DialogTrigger render={<Button />}>
         <PlusIcon />
         Convidar pessoa
       </DialogTrigger>
@@ -350,40 +351,41 @@ export function MembersView({
   const [regenerated, setRegenerated] = React.useState<{ email: string; link: string } | null>(null)
 
   return (
-    <div className="flex flex-1 flex-col gap-6 p-4">
+    <Page className="gap-8">
       {canManage && (
-        <div className="flex items-center justify-start">
+        <PageToolbar>
           <InviteMemberDialog />
-        </div>
+        </PageToolbar>
       )}
 
-      <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold">Membros</h2>
-        {members.map((member) => (
-          <MemberRow
-            key={member.id}
-            member={member}
-            isSelf={member.userId === currentUserId}
-            canManage={canManage}
-          />
-        ))}
-      </section>
-
-      {canManage && invitations.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-semibold">Convites pendentes</h2>
-          <p className="text-xs text-muted-foreground">
-            Por segurança, o link só é exibido quando é gerado. Se a pessoa perdeu o link, gere um novo — o anterior
-            deixa de valer.
-          </p>
-          {invitations.map((invitation) => (
-            <InvitationRow
-              key={invitation.id}
-              invitation={invitation}
-              onLink={(email, link) => setRegenerated({ email, link })}
+      <PageSection title="Membros">
+        <div className="flex flex-col gap-2">
+          {members.map((member) => (
+            <MemberRow
+              key={member.id}
+              member={member}
+              isSelf={member.userId === currentUserId}
+              canManage={canManage}
             />
           ))}
-        </section>
+        </div>
+      </PageSection>
+
+      {canManage && invitations.length > 0 && (
+        <PageSection
+          title="Convites pendentes"
+          description="Por segurança, o link só é exibido quando é gerado. Se a pessoa perdeu o link, gere um novo — o anterior deixa de valer."
+        >
+          <div className="flex flex-col gap-2">
+            {invitations.map((invitation) => (
+              <InvitationRow
+                key={invitation.id}
+                invitation={invitation}
+                onLink={(email, link) => setRegenerated({ email, link })}
+              />
+            ))}
+          </div>
+        </PageSection>
       )}
 
       <Dialog open={regenerated !== null} onOpenChange={(open) => !open && setRegenerated(null)}>
@@ -402,6 +404,6 @@ export function MembersView({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </Page>
   )
 }

@@ -102,7 +102,7 @@ export function InstallmentsEditor({
               </PopoverContent>
             </Popover>
             {edited && (
-              <span className="rounded bg-accent px-1.5 py-0.5 text-[11px] font-medium text-accent-foreground">
+              <span className="rounded bg-accent px-1.5 py-0.5 text-caption font-medium text-accent-foreground">
                 editada
               </span>
             )}

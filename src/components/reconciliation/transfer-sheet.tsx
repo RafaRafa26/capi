@@ -100,7 +100,7 @@ export function TransferSheet({
             {!transfer && !error && <p className="py-8 text-center text-sm text-muted-foreground">Carregando...</p>}
             {transfer && (
               <>
-                <p className="text-[13px] text-muted-foreground">{transfer.description}</p>
+                <p className="text-data text-muted-foreground">{transfer.description}</p>
                 <div className="rounded-lg border">
                   <div className="grid grid-cols-[110px_1fr_100px_120px_20px] gap-3 border-b bg-muted/50 px-4 py-2.5 text-sm font-medium text-muted-foreground">
                     <div>Data</div>
@@ -143,7 +143,7 @@ export function TransferSheet({
                           >
                             <CornerDownRightIcon className="mt-px size-3.5 shrink-0" />
                             <div className="min-w-0 flex-1">
-                              <p className="text-[11px] font-medium tracking-wide uppercase">Conciliada com</p>
+                              <p className="text-caption font-medium tracking-wide uppercase">Conciliada com</p>
                               <p className="wrap-break-word text-foreground">{bankTransaction.description}</p>
                             </div>
                             <span className="shrink-0">{formatDate(bankTransaction.date)}</span>

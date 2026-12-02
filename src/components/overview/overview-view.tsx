@@ -27,7 +27,7 @@ const DUE_TODAY_QUERY = "card=DUE_TODAY&period=today"
 const UPCOMING_QUERY = "card=UPCOMING&period=all"
 
 const rowClassName =
-  "-mx-2 grid min-h-10 items-center gap-2.5 border-t px-2 text-[13px] transition-colors outline-none hover:bg-muted focus-visible:bg-muted"
+  "-mx-2 grid min-h-10 items-center gap-2.5 border-t px-2 text-data transition-colors outline-none hover:bg-muted focus-visible:bg-muted"
 
 function Dot({ color }: { color: string }) {
   return <span className="size-2 rounded-full" style={{ backgroundColor: color }} />
@@ -72,7 +72,7 @@ function AccountsBucketCard({
           >
             <Dot color={band.dot} />
             <span className="truncate">{band.label}</span>
-            <span className="text-[12.5px] whitespace-nowrap text-muted-foreground tabular-nums">
+            <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
               {bucket.count} {bucket.count === 1 ? "conta" : "contas"}
             </span>
             <span

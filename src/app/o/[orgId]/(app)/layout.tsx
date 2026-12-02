@@ -41,8 +41,8 @@ export default async function AppLayout({ children }: LayoutProps<"/o/[orgId]">)
         <SidebarInset className="overflow-y-auto">
           <HideValuesProvider>
             <MaybeEntrySheet enabled={canWrite}>
-              <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-2 rounded-t-xl border-b bg-background transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
-                <div className="flex items-center gap-2 px-4">
+              <header className="sticky top-0 z-20 flex h-(--app-header-height) shrink-0 items-center justify-between gap-2 rounded-t-xl border-b bg-background">
+                <div className="flex min-w-0 items-center gap-2 px-4">
                   <SidebarTrigger className="-ml-1" />
                   <Separator
                     orientation="vertical"
@@ -50,7 +50,7 @@ export default async function AppLayout({ children }: LayoutProps<"/o/[orgId]">)
                   />
                   <PageTitle />
                 </div>
-                <div className="flex items-center gap-2 px-4">
+                <div className="flex shrink-0 items-center gap-2 px-4">
                   <HideValuesButton />
                   {canWrite && <RegisterMenu />}
                 </div>

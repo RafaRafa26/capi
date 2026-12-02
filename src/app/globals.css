@@ -23,6 +23,24 @@
   --color-capi-amber-light: #fbbf24;
   --color-capi-white: #ffffff;
   --color-capi-black: #0a0a0a;
+
+  /* Product type scale (Atlassian body 14/20, small 12/16). Two steps the
+     default Tailwind scale lacks: `text-data` for dense table rows and
+     `text-caption` for tags and micro-labels. Use these instead of
+     arbitrary `text-[13px]`-style values. */
+  --text-data: 0.8125rem;
+  --text-data--line-height: 1.25rem;
+  --text-caption: 0.6875rem;
+  --text-caption--line-height: 1rem;
+  /* Display figure on KPI cards (Atlassian metric.large 28/32). */
+  --text-metric: 1.75rem;
+  --text-metric--line-height: 2rem;
+  --text-metric--letter-spacing: -0.015em;
+
+  /* Content width for app pages (`max-w-page`). Wide enough for the
+     ledger table's seven columns, narrow enough that totals on the right
+     stay near the labels on a large monitor. */
+  --container-page: 80rem;
 }
 
 @theme inline {
@@ -48,6 +66,7 @@
   --color-negative: var(--negative);
   --color-warning: var(--warning);
   --color-info: var(--info);
+  --color-link: var(--link);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -93,6 +112,9 @@
 
 :root {
   --radius: 0.625rem;
+  /* Height of the sticky app header; sticky table heads sit right under it. */
+  --app-header-height: 3.5rem;
+  color-scheme: light;
   --background: var(--color-capi-white);
   --foreground: var(--color-capi-black);
   --card: var(--color-capi-white);
@@ -104,7 +126,9 @@
   --secondary: var(--color-capi-lilac-light);
   --secondary-foreground: var(--color-capi-purple-dark);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  /* 0.52, not shadcn's 0.556: secondary text also sits on `bg-muted`
+     strips (summary cells, totals), where 0.556 measured 4.4:1. */
+  --muted-foreground: oklch(0.52 0 0);
   --accent: var(--color-capi-lilac-light);
   --accent-foreground: var(--color-capi-purple-dark);
   --destructive: var(--color-capi-red);
@@ -114,6 +138,9 @@
   --negative: var(--color-capi-red);
   --warning: var(--color-capi-amber);
   --info: var(--color-capi-purple);
+  /* Text links and text-only actions. A separate token from --primary so
+     dark mode can lighten text without lightening filled buttons. */
+  --link: var(--color-capi-purple);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: var(--color-capi-purple);
@@ -182,10 +209,12 @@
   --category-10: oklch(0.6 0.02 30);
 }
 
-/* Dark mode keeps the same purple as light mode, with white on top of it.
-   As text on the dark background it sits near 3:1, under the 4.5:1 of WCAG
-   AA. Red still reads as light red and green flips to the bright brand tone. */
+/* Dark mode keeps the same purple for fills, with white on top of it. As
+   text on the dark background that purple sits near 3:1, so text roles
+   (--link, --info) switch to the lilac (about 5:1). Red reads as light red
+   and green flips to the bright brand tone. */
 .dark {
+  color-scheme: dark;
   --background: var(--color-capi-black);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -205,7 +234,8 @@
   --positive: var(--color-capi-green);
   --negative: var(--color-capi-red-light);
   --warning: var(--color-capi-amber-light);
-  --info: var(--color-capi-purple);
+  --info: var(--color-capi-lilac);
+  --link: var(--color-capi-lilac);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: var(--color-capi-purple);
@@ -246,6 +276,21 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  /* Fallback focus ring for anything that doesn't draw its own (custom
+     <button>s, links, summary cells). Components with a ring set
+     `outline-none`, so this never doubles up. WCAG 2.4.7. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background-color: color-mix(in oklch, var(--primary) 22%, transparent);
+  }
+  /* Money and dates line up in columns everywhere, not only where a
+     component remembered `tabular-nums`. */
+  table {
+    font-variant-numeric: tabular-nums;
   }
 }
 

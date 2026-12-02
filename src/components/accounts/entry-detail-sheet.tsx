@@ -35,7 +35,7 @@ import { useOrgPath } from "@/hooks/use-org-path"
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <p className="border-t pt-4 text-[11.5px] font-semibold tracking-wide text-muted-foreground uppercase">
+    <p className="border-t pt-4 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
       {children}
     </p>
   )
@@ -45,7 +45,7 @@ function Field({ label, value, full = false }: { label: string; value: React.Rea
   return (
     <div className={cn("flex flex-col gap-1", full && "col-span-2")}>
       <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="text-[13px]">{value}</span>
+      <span className="text-data">{value}</span>
     </div>
   )
 }
@@ -226,7 +226,7 @@ export function EntryDetailSheet({
           <SheetTitle className="pr-8 text-base font-semibold wrap-break-word whitespace-normal">
             {entry.description}
           </SheetTitle>
-          <p className="text-[13px] text-muted-foreground">{entry.contactName}</p>
+          <p className="text-data text-muted-foreground">{entry.contactName}</p>
           <div className="flex flex-wrap items-center gap-1.5">
             <span
               className="inline-flex h-5.5 items-center rounded-full bg-muted px-2 text-xs font-medium text-muted-foreground"
@@ -250,7 +250,7 @@ export function EntryDetailSheet({
           <div className="flex flex-col gap-4 rounded-xl bg-muted p-4">
             <div>
               <p className="text-xs text-muted-foreground">Valor</p>
-              <p className="text-[28px] leading-tight font-semibold">{formatBRL(entry.amount)}</p>
+              <p className="text-metric font-semibold tabular-nums">{formatBRL(entry.amount)}</p>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Vencimento" value={formatDate(entry.dueDate)} />
@@ -259,7 +259,7 @@ export function EntryDetailSheet({
 
             {!isSettled && (
               <div className="flex flex-col gap-3 border-t border-border/60 pt-4">
-                <p className="text-[13px] font-semibold">{config.settleFormTitle}</p>
+                <p className="text-data font-semibold">{config.settleFormTitle}</p>
                 <div className="grid grid-cols-3 gap-3">
                   <div className="space-y-1.5">
                     <Label className="text-xs font-normal text-muted-foreground">Valor</Label>
@@ -338,7 +338,7 @@ export function EntryDetailSheet({
             ) : (
               <div className="flex flex-col gap-4">
                 <div className="flex flex-col gap-3">
-                  <p className="text-[13px] font-semibold">Esta parcela</p>
+                  <p className="text-data font-semibold">Esta parcela</p>
                   <div className="grid grid-cols-2 gap-3">
                     <Field
                       label="Parcela"
@@ -354,7 +354,7 @@ export function EntryDetailSheet({
                 </div>
 
                 <div className="flex flex-col gap-3">
-                  <p className="text-[13px] font-semibold">Contrato</p>
+                  <p className="text-data font-semibold">Contrato</p>
                   <div className="grid grid-cols-2 gap-3">
                     <Field label="Modalidade" value={contractModalityLabel[entry.contract.modality]} />
                     <Field label="Valor total" value={formatBRL(entry.contract.totalAmount)} />
@@ -378,7 +378,7 @@ export function EntryDetailSheet({
                 )}
                 {entry.discount > 0 && <Field label="Desconto" value={`− ${formatBRL(entry.discount)}`} />}
               </div>
-              <div className="flex items-center justify-between border-t pt-2 text-[13px] font-semibold">
+              <div className="flex items-center justify-between border-t pt-2 text-data font-semibold">
                 <span>{config.settledAmountLabel}</span>
                 <span>{formatBRL(receivedTotal(entry))}</span>
               </div>
@@ -396,7 +396,7 @@ export function EntryDetailSheet({
                     <div
                       key={allocation.beneficiaryId}
                       className={cn(
-                        "flex items-center justify-between gap-3 py-2 text-[13px]",
+                        "flex items-center justify-between gap-3 py-2 text-data",
                         index > 0 && "border-t",
                       )}
                     >
@@ -409,7 +409,7 @@ export function EntryDetailSheet({
                   ))}
                 </div>
               </div>
-              <div className="flex items-center justify-between border-t pt-2 text-[13px] font-semibold">
+              <div className="flex items-center justify-between border-t pt-2 text-data font-semibold">
                 <span>{showsCredited ? "Total creditado ao favorecido" : "Total do repasse"}</span>
                 <span>{formatBRL(allocationTotal)}</span>
               </div>
@@ -443,7 +443,7 @@ export function EntryDetailSheet({
                             // A linha toda abre/fecha o lançamento bancário conciliado.
                             onClick={settlement.bankTransaction ? () => toggleSettlementDetails(settlement.id) : undefined}
                             className={cn(
-                              "text-[13px]",
+                              "text-data",
                               !showsBankTransaction && "border-b last:border-b-0",
                               settlement.bankTransaction && "cursor-pointer hover:bg-muted/40",
                             )}
@@ -541,7 +541,7 @@ export function EntryDetailSheet({
                     })}
                   </tbody>
                 </table>
-                <div className="flex items-center justify-between border-t bg-muted/50 px-3 py-2.5 text-[13px] font-semibold">
+                <div className="flex items-center justify-between border-t bg-muted/50 px-3 py-2.5 text-data font-semibold">
                   <span>Total</span>
                   <span>{formatBRL(settlementsTotal)}</span>
                 </div>

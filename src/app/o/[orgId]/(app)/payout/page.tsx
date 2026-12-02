@@ -1,3 +1,4 @@
+import { Page } from "@/components/page"
 import { PayoutView } from "@/components/payout/payout-view"
 import { requireSessionOrRedirect } from "@/modules/auth/session"
 import { listContacts } from "@/modules/contacts/service"
@@ -12,12 +13,12 @@ export default async function PayoutPage({ searchParams }: PageProps<"/o/[orgId]
   ])
 
   return (
-    <div className="flex flex-1 flex-col gap-4 p-4">
+    <Page>
       <PayoutView
         summary={summary}
         contacts={contacts}
         initialFilter={saldo === "com-saldo" || saldo === "sem-saldo" ? saldo : "todos"}
       />
-    </div>
+    </Page>
   )
 }

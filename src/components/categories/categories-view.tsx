@@ -7,6 +7,8 @@ import { moveSubcategoryAction } from "@/app/o/[orgId]/(app)/categories/actions"
 import { EditCategoryDialog } from "@/components/categories/edit-category-dialog"
 import { NewCategoryDialog } from "@/components/categories/new-category-dialog"
 import { NewSubcategoryDialog } from "@/components/categories/new-subcategory-dialog"
+import { EmptyState } from "@/components/empty-state"
+import { Page, PageSection, PageToolbar } from "@/components/page"
 import { Card, CardContent } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import type { Category, CategoryType } from "@/modules/categories/types"
@@ -89,23 +91,21 @@ export function CategoriesView({ categories }: { categories: Category[] }) {
   }, [categories])
 
   return (
-    <div className="flex flex-1 flex-col gap-4 p-4">
-      {/* Left side, away from the header's Registrar button so the two don't stack up. */}
-      <div className="flex items-center">
+    <Page>
+      <PageToolbar>
         <NewCategoryDialog />
-      </div>
+      </PageToolbar>
 
       {(["INCOME", "EXPENSE"] as CategoryType[]).map((type) => {
         const categoriesOfType = topLevel.filter((c) => c.type === type)
         return (
-          <div key={type} className="flex flex-col gap-2">
-            <h3 className="text-sm font-medium text-muted-foreground">{sectionLabel[type]}</h3>
+          <PageSection key={type} title={sectionLabel[type]}>
             {categoriesOfType.length === 0 ? (
-              <Card>
-                <CardContent className="py-6 text-center text-sm text-muted-foreground">
-                  Nenhum grupo de {type === "INCOME" ? "receitas" : "despesas"} ainda.
-                </CardContent>
-              </Card>
+              <EmptyState
+                title={`Nenhum grupo de ${type === "INCOME" ? "receitas" : "despesas"} ainda`}
+                description="Crie um grupo pelo botão Novo grupo e adicione as categorias dentro dele."
+                className="py-8"
+              />
             ) : (
               <div className="flex flex-col gap-2">
                 {categoriesOfType.map((category) => (
@@ -117,9 +117,9 @@ export function CategoriesView({ categories }: { categories: Category[] }) {
                 ))}
               </div>
             )}
-          </div>
+          </PageSection>
         )
       })}
-    </div>
+    </Page>
   )
 }

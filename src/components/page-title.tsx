@@ -27,5 +27,5 @@ export function PageTitle() {
 
   if (!title) return null
 
-  return <h1 className="text-lg font-semibold">{title}</h1>
+  return <h1 className="truncate text-base font-semibold sm:text-lg">{title}</h1>
 }

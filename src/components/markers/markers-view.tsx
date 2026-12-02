@@ -5,6 +5,7 @@ import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react"
 
 import { deleteMarkerAction } from "@/app/o/[orgId]/(app)/markers/actions"
 import { MarkerDialog } from "@/components/markers/marker-dialog"
+import { Page, PageSection } from "@/components/page"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -51,26 +52,28 @@ export function MarkersView({ markers }: { markers: Marker[] }) {
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-6 p-4">
+    <Page className="gap-8">
       {sections.map((section) => {
         const sectionMarkers = markers.filter((marker) => marker.type === section.type)
         return (
-          <div key={section.type} className="flex flex-col gap-2">
-            <div className="flex items-end justify-between gap-4">
-              <div>
-                <h3 className="text-sm font-medium">{section.title}</h3>
-                <p className="text-xs text-muted-foreground">{section.description}</p>
-              </div>
-              <Button variant="outline" size="sm" onClick={() => setDialog({ type: section.type, marker: null })}>
+          <PageSection
+            key={section.type}
+            title={section.title}
+            description={section.description}
+            action={
+              <Button variant="outline" onClick={() => setDialog({ type: section.type, marker: null })}>
                 <PlusIcon />
                 Novo marcador
               </Button>
-            </div>
+            }
+          >
 
             <Card>
               <CardContent className="flex flex-col divide-y py-0">
                 {sectionMarkers.length === 0 ? (
-                  <p className="py-6 text-center text-sm text-muted-foreground">Nenhum marcador cadastrado ainda.</p>
+                  <p className="py-6 text-center text-sm text-muted-foreground">
+                    Nenhum marcador ainda. Crie um pelo botão Novo marcador.
+                  </p>
                 ) : (
                   sectionMarkers.map((marker) => (
                     <div key={marker.id} className="flex items-center justify-between gap-2 py-2.5">
@@ -83,7 +86,8 @@ export function MarkersView({ markers }: { markers: Marker[] }) {
                       <div className="flex items-center gap-1">
                         <Button
                           variant="ghost"
-                          size="icon-xs"
+                          size="icon-sm"
+                          className="text-muted-foreground"
                           aria-label={`Editar ${marker.name}`}
                           onClick={() => setDialog({ type: section.type, marker })}
                         >
@@ -91,7 +95,8 @@ export function MarkersView({ markers }: { markers: Marker[] }) {
                         </Button>
                         <Button
                           variant="ghost"
-                          size="icon-xs"
+                          size="icon-sm"
+                          className="text-muted-foreground"
                           aria-label={`Excluir ${marker.name}`}
                           onClick={() => {
                             setDeleteError(null)
@@ -106,7 +111,7 @@ export function MarkersView({ markers }: { markers: Marker[] }) {
                 )}
               </CardContent>
             </Card>
-          </div>
+          </PageSection>
         )
       })}
 
@@ -136,6 +141,6 @@ export function MarkersView({ markers }: { markers: Marker[] }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </Page>
   )
 }

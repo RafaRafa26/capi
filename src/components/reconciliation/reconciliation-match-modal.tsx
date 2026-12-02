@@ -324,7 +324,7 @@ export function ReconciliationMatchModal({
         <DialogHeader className="gap-3 border-b p-4 pr-12">
           <DialogTitle>Vincular transação</DialogTitle>
           {/* A transação que está sendo conciliada fica sempre à vista. */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-muted px-3 py-2 text-[13px]">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-muted px-3 py-2 text-data">
             <span className="tabular-nums text-muted-foreground">{formatDate(transactionDate)}</span>
             <span className="min-w-0 flex-1 truncate" title={transactionDescription}>
               {transactionDescription}
@@ -447,7 +447,7 @@ export function ReconciliationMatchModal({
             </div>
 
             <div className="min-h-0 flex-1 overflow-auto">
-              <table className="w-full border-collapse text-[13px]">
+              <table className="w-full border-collapse text-data">
                 <thead className="sticky top-0 z-10 bg-popover">
                   <tr className="h-9 border-b text-xs text-muted-foreground">
                     <th className="w-10 pl-4" />
@@ -503,12 +503,12 @@ export function ReconciliationMatchModal({
                                 {entry.contactName}
                               </span>
                               {open === absTransactionAmount && (
-                                <span className="shrink-0 rounded-full bg-positive/15 px-1.5 py-0.5 text-[10.5px] font-medium text-positive">
+                                <span className="shrink-0 rounded-full bg-positive/15 px-1.5 py-0.5 text-caption font-medium text-positive">
                                   valor exato
                                 </span>
                               )}
                               {isPartial && (
-                                <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">
+                                <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-caption font-medium text-muted-foreground">
                                   parcial
                                 </span>
                               )}

@@ -17,10 +17,11 @@ export function RegisterMenu() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button size="lg" />}>
+      <DropdownMenuTrigger render={<Button size="lg" aria-label="Registrar" />}>
         <PlusIcon />
-        Registrar
-        <ChevronDownIcon />
+        {/* Só o ícone no celular, para o título da página caber numa linha. */}
+        <span className="hidden sm:inline">Registrar</span>
+        <ChevronDownIcon className="hidden sm:block" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuItem onClick={() => openEntry("sale")}>

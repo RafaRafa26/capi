@@ -1,3 +1,4 @@
+import { Page } from "@/components/page"
 import { notFound } from "next/navigation";
 
 import { ReconciliationView } from "@/components/reconciliation/reconciliation-view";
@@ -28,8 +29,8 @@ export default async function ReconciliationAccountPage(props: PageProps<"/o/[or
   ]);
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 p-6">
+    <Page>
       <ReconciliationView bankAccount={bankAccount} bankAccounts={bankAccounts} contacts={contacts} categories={categories} importSummary={importSummary} />
-    </div>
+    </Page>
   );
 }

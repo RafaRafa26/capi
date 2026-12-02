@@ -3,10 +3,11 @@
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import { ptBR } from "date-fns/locale"
-import { CalendarIcon, CheckIcon, CopyIcon, FileDownIcon } from "lucide-react"
+import { CalendarIcon, CheckIcon, CopyIcon, FileDownIcon, SearchIcon } from "lucide-react"
 
 import { EntryDetailSheet } from "@/components/accounts/entry-detail-sheet"
 import { PeriodFilter } from "@/components/accounts/period-filter"
+import { PageToolbar } from "@/components/page"
 import { CreditSummary } from "@/components/payout/credit-summary"
 import { ReconciliationContactPicker } from "@/components/reconciliation/entry-pickers"
 import { CurrencyInput } from "@/components/sales/currency-input"
@@ -40,7 +41,7 @@ import type { BeneficiaryCredit, BeneficiaryPosition, BeneficiaryStatement, Payo
 
 export type FiltroSaldo = "todos" | "com-saldo" | "sem-saldo"
 
-const colunas = "grid-cols-[1fr_160px_160px_160px_200px]"
+const colunas = "grid-cols-[minmax(12rem,1fr)_160px_160px_160px_200px]"
 
 function CampoCopiavel({ label, value, className }: { label: string; value: string; className?: string }) {
   const [copiado, setCopiado] = React.useState(false)
@@ -654,33 +655,34 @@ export function PayoutView({
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+    <div className="flex flex-1 flex-col gap-5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
         <Card>
           <CardContent className="space-y-1">
             <p className="text-sm text-muted-foreground">Disponível</p>
-            <p className="text-2xl font-semibold">{formatBRL(summary.totals.available)}</p>
+            <p className="text-metric font-semibold tabular-nums">{formatBRL(summary.totals.available)}</p>
             <p className="text-xs text-muted-foreground">Saldo para novos repasses</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="space-y-1">
             <p className="text-sm text-muted-foreground">Pendente</p>
-            <p className="text-2xl font-semibold">{formatBRL(summary.totals.pending)}</p>
+            <p className="text-metric font-semibold tabular-nums">{formatBRL(summary.totals.pending)}</p>
             <p className="text-xs text-muted-foreground">Repasses gerados aguardando conciliação</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="space-y-1">
             <p className="text-sm text-muted-foreground">Realizado</p>
-            <p className="text-2xl font-semibold">{formatBRL(summary.totals.realized)}</p>
+            <p className="text-metric font-semibold tabular-nums">{formatBRL(summary.totals.realized)}</p>
             <p className="text-xs text-muted-foreground">Repasses já conciliados</p>
           </CardContent>
         </Card>
       </div>
 
-      <div className="flex flex-wrap items-end gap-4">
+      <PageToolbar className="gap-3">
         <ToggleGroup
+          aria-label="Filtrar por saldo"
           variant="outline"
           multiple={false}
           value={[filtroSaldo]}
@@ -691,37 +693,43 @@ export function PayoutView({
           <ToggleGroupItem value="sem-saldo">Sem saldo</ToggleGroupItem>
         </ToggleGroup>
 
-        <div className="flex flex-col gap-1.5">
-          <span className="text-xs text-muted-foreground">Favorecido</span>
+        <div className="relative w-full sm:w-64">
+          <SearchIcon
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+          />
           <Input
+            type="search"
+            aria-label="Buscar favorecido"
             placeholder="Buscar favorecido"
-            className="w-64"
+            className="pl-8"
             value={busca}
             onChange={(event) => setBusca(event.target.value)}
           />
         </div>
-      </div>
+      </PageToolbar>
 
-      <div className="rounded-lg border">
-        <div className={`grid ${colunas} gap-4 border-b px-4 py-3 text-sm font-medium text-muted-foreground`}>
+      {/* Scrolls sideways on a phone instead of crushing the columns. */}
+      <div className="overflow-x-auto rounded-xl border">
+        <div className={`grid h-10 min-w-244 ${colunas} items-center gap-4 border-b px-4 text-xs font-medium text-muted-foreground`}>
           <div>Favorecido</div>
           <div className="text-right">Disponível</div>
           <div className="text-right">Pendente</div>
           <div className="text-right">Realizado</div>
           <div />
         </div>
-        <div className="divide-y">
+        <div className="min-w-244 divide-y">
           {visiveis.map((beneficiario) => (
             <div key={beneficiario.beneficiaryId} className={`grid ${colunas} items-center gap-4 px-4 py-3`}>
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{beneficiario.name}</p>
                 <p className="truncate text-xs text-muted-foreground">{beneficiario.document ?? "—"}</p>
               </div>
-              <div className="text-right text-sm font-medium">{formatBRL(beneficiario.available)}</div>
-              <div className="text-right text-sm text-muted-foreground">
+              <div className="text-right text-data font-medium tabular-nums">{formatBRL(beneficiario.available)}</div>
+              <div className="text-right text-data text-muted-foreground tabular-nums">
                 {beneficiario.pending > 0 ? formatBRL(beneficiario.pending) : "—"}
               </div>
-              <div className="text-right text-sm font-medium">{formatBRL(beneficiario.realized)}</div>
+              <div className="text-right text-data font-medium tabular-nums">{formatBRL(beneficiario.realized)}</div>
               <div className="flex justify-end gap-2">
                 <Button variant="outline" size="sm" onClick={() => abrirExtrato(beneficiario)}>
                   Extrato
