@@ -70,3 +70,21 @@ export interface BeneficiaryStatementLine {
 export interface BeneficiaryStatement extends BeneficiaryPosition {
   lines: BeneficiaryStatementLine[]
 }
+
+/**
+ * Um repasse visto de uma conta a receber: a parte dele que saiu do
+ * recebimento daquele lançamento (RN-38, detalhe no portal do favorecido).
+ */
+export interface EntryPayout {
+  payoutId: string
+  /** A parte deste repasse que veio deste lançamento. */
+  amount: number
+  /** O repasse inteiro, que pode ter juntado vários recebimentos. */
+  payoutAmount: number
+  status: PayoutStatus
+  /** Data da saída conciliada, no realizado; o vencimento previsto, no pendente. */
+  date: Date
+  /** Pago a outro contato por conta e ordem do favorecido (RN-37); null quando foi para ele. */
+  paidTo: string | null
+  description: string
+}

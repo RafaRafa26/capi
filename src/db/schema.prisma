@@ -160,6 +160,7 @@ model Organization {
   payoutItems      PayoutItem[]
   markers          Marker[]
   receipts         Receipt[]
+  portalLinks      PortalLink[]
 
   @@map("organizations")
 }
@@ -182,6 +183,8 @@ model User {
   oauthCodes         OAuthAuthorizationCode[]
   oauthGrants        OAuthGrant[]
   importsCreated     Import[]     @relation("ImportCreatedBy")
+  portalLinksCreated PortalLink[] @relation("PortalLinkCreatedBy")
+  portalLinksRevoked PortalLink[] @relation("PortalLinkRevokedBy")
 
   @@map("users")
 }
@@ -333,6 +336,7 @@ model Contact {
   entries                Entry[]      @relation("EntryContact")
   beneficiaryAllocations Allocation[] @relation("AllocationBeneficiary")
   payouts                Payout[]     @relation("PayoutBeneficiary")
+  portalLinks            PortalLink[]
 
   @@unique([organizationId, document])
   @@index([organizationId])
@@ -685,4 +689,32 @@ model Receipt {
 
   @@unique([organizationId, year, number])
   @@map("receipts")
+}
+
+// O link fixo do portal do favorecido (RN-38): /f/<token>, sem login, só
+// leitura, com as contas a receber que envolvem o contato. O token não fica
+// no banco: é o id desta linha mais uma assinatura HMAC com uma chave do
+// servidor (src/modules/portal/token.ts), então o sistema remonta o mesmo
+// link quando quiser e uma cópia do banco não basta para montá-lo. Revogar
+// guarda a data e quem revogou; gerar outro cria uma linha nova. No máximo
+// um link ativo por contato — garantido pelo serviço, que trava o contato.
+model PortalLink {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  contactId      String    @map("contact_id") @db.Uuid
+  createdById    String?   @map("created_by_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at")
+  revokedAt      DateTime? @map("revoked_at")
+  revokedById    String?   @map("revoked_by_id") @db.Uuid
+  lastAccessedAt DateTime? @map("last_accessed_at")
+  accessCount    Int       @default(0) @map("access_count")
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  contact      Contact      @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  createdBy    User?        @relation("PortalLinkCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  revokedBy    User?        @relation("PortalLinkRevokedBy", fields: [revokedById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([contactId])
+  @@map("portal_links")
 }
