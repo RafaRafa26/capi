@@ -51,7 +51,7 @@ export function NewContactDialog() {
   )
 }
 
-export function EditContactDialog({ contact }: { contact: Contact }) {
+export function EditContactDialog({ contact, extra }: { contact: Contact; extra?: React.ReactNode }) {
   const [open, setOpen] = React.useState(false)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -60,6 +60,7 @@ export function EditContactDialog({ contact }: { contact: Contact }) {
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <ContactForm contact={contact} onSaved={() => setOpen(false)} />
+        {extra}
       </DialogContent>
     </Dialog>
   )

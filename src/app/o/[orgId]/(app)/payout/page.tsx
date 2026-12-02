@@ -3,11 +3,14 @@ import { requireSessionOrRedirect } from "@/modules/auth/session"
 import { listContacts } from "@/modules/contacts/service"
 import { getPayoutSummary } from "@/modules/payouts/service"
 
+import { loadPortalLinks } from "../portal-links"
+
 export default async function PayoutPage({ searchParams }: PageProps<"/o/[orgId]/payout">) {
   const session = await requireSessionOrRedirect()
-  const [summary, contacts, { saldo }] = await Promise.all([
+  const [summary, contacts, portal, { saldo }] = await Promise.all([
     getPayoutSummary(session.organizationId),
     listContacts(session.organizationId),
+    loadPortalLinks(session),
     searchParams,
   ])
 
@@ -16,6 +19,8 @@ export default async function PayoutPage({ searchParams }: PageProps<"/o/[orgId]
       <PayoutView
         summary={summary}
         contacts={contacts}
+        portalLinks={portal.links}
+        portalPermissions={portal.permissions}
         initialFilter={saldo === "com-saldo" || saldo === "sem-saldo" ? saldo : "todos"}
       />
     </div>

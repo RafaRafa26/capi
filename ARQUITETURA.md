@@ -43,8 +43,9 @@ Contas a pagar e a receber: listagem por período, status e faixa de vencimento.
 Extrato de conta bancária com saldo corrente.
 Relatórios: DRE gerencial, fluxo de caixa projetado, extrato de razão por contato, contas a pagar e a receber com filtro por natureza (despesa própria, repasse, reembolso).
 Trilha de auditoria, visível apenas para administradores.
+Portal do favorecido: um link fixo por favorecido, sem login e só de leitura, com as contas a receber que o envolvem (RN-38).
 3.2 Funcional — deliberadamente adiado
-Emissão de cobrança · integração bancária via API · conciliação automática por sugestão inteligente · anexo de comprovantes de repasse e notas fiscais (a peça genérica nasce na Fase 3.5) · fechamento de período · portal do favorecido · fluxo de caixa projetado · app mobile · relatórios gerenciais avançados · exportação contábil.
+Emissão de cobrança · integração bancária via API · conciliação automática por sugestão inteligente · anexo de comprovantes de repasse e notas fiscais (a peça genérica nasce na Fase 3.5) · fechamento de período · fluxo de caixa projetado · app mobile · relatórios gerenciais avançados · exportação contábil.
 Revisitar quando: houver segundo cliente pagante usando o sistema em produção.
 3.3 Não-funcionais relevantes
 Isolamento entre organizações é requisito de segurança crítico — vazamento significa expor dados financeiros de terceiros.
@@ -67,6 +68,7 @@ RN-09 — Saldo disponível. `saldo_disponível(favorecido) = Σ créditos − �
 RN-10 — Limite de repasse. Não é permitido gerar lançamento de repasse superior ao saldo disponível do favorecido.
 RN-11 — Status do repasse. `PENDENTE` (gerado, aguardando conciliação) · `REALIZADO` (conciliado com transação de saída) · `CANCELADO` (gerado e cancelado; libera o saldo reservado).
 RN-37 — Repasse pago a terceiro e repasse parcial. Um repasse pode ser pago a outro contato por conta e ordem do favorecido (ex.: honorários que ele pediu para descontar do valor a repassar). O valor sai do saldo do favorecido como qualquer repasse; a conta a pagar é do contato que recebe, e o extrato do favorecido mostra a linha como "Pago a <contato>", separada do repasse que foi para ele. Na geração, o valor do repasse pode ser menor que a soma dos recebimentos escolhidos: eles são consumidos do mais antigo para o mais novo e o que sobra do último continua disponível — é assim que um mesmo recebimento se divide entre o repasse ao favorecido e o pagamento ao terceiro. Cada um é conciliado com a sua própria saída no extrato.
+RN-38 — Portal do favorecido. Cada favorecido pode ter um link fixo (`/f/<token>`), sem login, que abre só para leitura a tela de contas a receber com tudo que o envolve: toda parcela de venda — parcelada, recorrente ou de parcela única, inclusive o recebimento avulso com repasse (RN-28) — cuja destinação o inclui. A tela é a mesma da equipe: Total e A receber do lançamento inteiro, os cartões de situação, marcador e observação (RN-36) como estão, os filtros (sem Favorecido, que é fixo, e sem Conta bancária) e a exportação em PDF e Excel com os filtros aplicados; abre em "Todo o período". O detalhe do lançamento mostra os recebimentos, a destinação com os outros favorecidos da venda (nome e percentual) e os repasses feitos a ele a partir daquele recebimento, inclusive os pagos a terceiro a pedido dele (RN-37) — o repasse dos outros favorecidos não aparece. O link não expira e não muda: só deixa de abrir quando um administrador o revoga, e gerar outro cria um endereço novo. No máximo um link ativo por favorecido. Administrador gera, copia e revoga; operador copia; visualizador só vê se existe. A gestão fica em Contatos (status, filtro e a seção na ficha) com um atalho em Repasses.
 RN-12 — Imutabilidade do movimento. Movimento de custódia nunca é editado nem apagado diretamente. Corrigir significa desfazer a conciliação que o originou — o que remove o movimento e devolve o lançamento ao status anterior, com registro de auditoria.
 RN-13 — Custódia é derivada. Nenhum movimento de custódia é criado manualmente. Todo movimento nasce de uma liquidação — de extrato ou manual.
 RN-14 — Fora da custódia. Taxas bancárias, aportes da empresa para cobrir taxas e transferências entre contas próprias afetam apenas o caixa. Nunca geram movimento de custódia.
@@ -198,6 +200,8 @@ Liquidacao — o vínculo N:N e a única porta de entrada da custódia. `id`, `o
 > `origem = EXTRATO` exige `transacao_id` e produz movimento de custódia. `origem = BAIXA_MANUAL` exige `data_liquidacao` informada pelo usuário, não referencia conta bancária, aceita um identificador livre opcional, e **nunca** produz movimento de custódia nem altera saldo.
 Anexo — arquivo vinculado a um registro. `id`, `organizacao_id`, `entidade` (CONTRATO | LANCAMENTO | LIQUIDACAO), `entidade_id`, `nome_arquivo`, `caminho`, `tipo_mime`, `tamanho`, `enviado_em`, `usuario_id`.
 > Genérico de propósito. O primeiro uso é o PDF do contrato assinado, mas comprovante de repasse e nota fiscal usarão a mesma peça. Arquivos ficam no Supabase Storage; o acesso é liberado por link temporário gerado pelo servidor **após** verificar a organização — o Storage não conhece a sessão do Better Auth, então a checagem é explícita, como no RLS via Prisma.
+PortalLink (`portal_links`) — o link do portal do favorecido (RN-38). `id`, `organizacao_id`, `contato_id`, `criado_por_id?`, `criado_em`, `revogado_em?`, `revogado_por_id?`, `ultimo_acesso_em?`, `acessos`.
+> O token não fica no banco: é o `id` desta linha seguido de uma assinatura HMAC-SHA256 dele com `PORTAL_LINK_SECRET` (AD-09). Revogar guarda data e autor; gerar de novo cria outra linha. "Um ativo por favorecido" é garantido pelo serviço, que trava a linha do contato na transação.
 MovimentoRazao — o razão de terceiros. `id`, `organizacao_id`, `contato_id`, `liquidacao_id`, `natureza` (CUSTODIA | REEMBOLSO), `tipo` (CREDITO | DEBITO), `valor`, `data`. Somente-inserção; removido apenas ao desfazer a liquidação de origem.
 > **Uma tabela, duas naturezas.** `CUSTODIA` é dinheiro de terceiro que a organização deve (recebimento conciliado credita; repasse conciliado debita). `REEMBOLSO` é dinheiro da organização que o terceiro deve (despesa reembolsável conciliada credita; reembolso recebido debita).
 >
@@ -244,6 +248,10 @@ AD-08 — Analytics de produto com PostHog, sem dado financeiro
 Escolhido: PostHog (região UE) para eventos, funis, gravação de sessão e grupos por organização; Vercel Analytics continua para tráfego. Desligado sem `NEXT_PUBLIC_POSTHOG_KEY`.
 Alternativa descartada: Mixpanel/Amplitude (caros e pensados para volume muito maior), GA4 (marketing, ruim por usuário), Clarity (dados com terceiro, sem controle de mascaramento).
 Porquê: com dezenas de organizações, o que importa é ver onde cada uma trava no fluxo extrato → conciliação → repasse. Regras: (1) todo texto, atributo e campo é mascarado no autocapture e na gravação, e a gravação só roda dentro de /o/; (2) URLs perdem query string e o token de convite (`src/lib/analytics/sanitize.ts`); (3) eventos de servidor (`src/lib/analytics/server.ts`) levam só contagens, tipos e ids — nunca valores, nomes, descrições ou documentos; (4) o navegador envia via `/ingest` (rewrite no `next.config.ts`) para não ser bloqueado. Ao enviar qualquer propriedade nova, a pergunta é: isso revela dinheiro ou identidade de terceiro? Se sim, não vai.
+AD-09 — Link do portal assinado, não guardado
+Escolhido: o token do portal do favorecido é o id do link mais uma assinatura HMAC-SHA256 truncada em 128 bits, feita com uma chave do servidor (`PORTAL_LINK_SECRET`). O banco guarda só o id; a tela remonta o mesmo link sempre que alguém clica em "Copiar".
+Alternativa descartada: só o hash do token no banco, como no convite (RN-34).
+Porquê: o convite é de uso único e expira, então gerar outro a cada cópia não custa nada. O portal é um link fixo que o favorecido salva e usa por meses — reenviar um link novo a cada cópia seria a dificuldade que a RN-38 quer evitar. A assinatura mantém a propriedade que importava no hash: uma cópia do banco, sozinha, não monta link nenhum. Consequências: sem a chave o portal fica desligado (nada é gerado, nada abre); trocar a chave invalida todos os links de uma vez, o que é o botão de emergência. A busca do link pelo id usa o papel dono, como a do convite, porque ainda não há organização ativa; daí em diante tudo passa por `withOrganization`. A rota `/f/` fica fora de `/o/`, sem nenhuma server action, não manda Referer, não entra em buscador, e o token sai das URLs enviadas ao PostHog e ao Vercel Analytics.
 ---
 7. Stack
 Camada	Escolha
@@ -284,6 +292,7 @@ Todo serviço que altera custódia executa dentro de uma transação de banco. C
 Toda consulta recebe o contexto de organização; RLS é rede de proteção, não substituto do filtro explícito.
 Segredos exclusivamente em variáveis de ambiente. Nunca no código, nunca no Git.
 Nunca desenvolver apontando para o banco de produção.
+O banco de preview da Vercel ganha, no build, uma empresa de demonstração do portal do favorecido (`src/db/seed-preview.ts`, login `portal-demo@capi.test`): só com `VERCEL_ENV=preview`, uma vez, e sem derrubar o build se falhar.
 Toda entrada externa validada na fronteira.
 Commits pequenos e frequentes; refatoração e feature em commits separados.
 8.4 Testes
@@ -295,6 +304,7 @@ Vazamento entre organizações	RLS + teste automatizado que tenta cruzar tenants
 Conciliação parcialmente gravada	Transação de banco obrigatória + teste de rollback
 Resíduo de centavos em rateio	Aritmética inteira + regra do resíduo na última destinação
 Reimportação duplicando extrato	Restrição única (conta, FITID) no banco, não só no código
+Link do portal repassado a quem não devia	Administrador revoga na hora (gerar outro cria endereço novo); último acesso e número de acessos na ficha do contato denunciam uso estranho
 Anexo acessível por outra organização	Link temporário gerado pelo servidor após checagem explícita; teste automatizado de acesso cruzado
 Escopo crescendo até nunca publicar	Sequência de fases com "pronto" objetivo; nada fora do MVP entra antes da Fase 9
 Em aberto: variações de formato OFX entre bancos (validar com arquivo real do Asaas na Fase 5) · política de retenção e backup (definir na Fase 9) · provedor de e-mail (verificação de conta, recuperação de senha, envio automático de convite).

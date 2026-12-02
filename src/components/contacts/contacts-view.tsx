@@ -4,6 +4,7 @@ import * as React from "react"
 import { SearchIcon } from "lucide-react"
 
 import { EditContactDialog, NewContactDialog } from "@/components/contacts/new-contact-dialog"
+import { PortalLinkCard, PortalLinkQuickAction, PortalLinkStatus } from "@/components/portal/portal-link-controls"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -15,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import type { Contact, ContactType } from "@/modules/contacts/types"
+import type { PortalLinkView, PortalPermissions } from "@/modules/portal/types"
 
 const personTypeLabel = {
   INDIVIDUAL: "Pessoa física",
@@ -31,18 +33,42 @@ const contactTypeLabel: Record<ContactType, string> = {
 
 type TypeFilter = ContactType | "ALL"
 
-export function ContactsView({ contacts }: { contacts: Contact[] }) {
+// Portal do favorecido (RN-38): quem já tem link e quem ainda não recebeu.
+type PortalFilter = "ALL" | "ACTIVE" | "NONE"
+
+const portalFilterLabel: Record<PortalFilter, string> = {
+  ALL: "Portal: todos",
+  ACTIVE: "Portal ativo",
+  NONE: "Favorecidos sem link",
+}
+
+export function ContactsView({
+  contacts,
+  portalLinks,
+  portalPermissions,
+}: {
+  contacts: Contact[]
+  /** Link ativo do portal, por contato. */
+  portalLinks: Record<string, PortalLinkView>
+  portalPermissions: PortalPermissions
+}) {
   const [search, setSearch] = React.useState("")
   const [typeFilter, setTypeFilter] = React.useState<TypeFilter>("ALL")
+  const [portalFilter, setPortalFilter] = React.useState<PortalFilter>("ALL")
 
   const visible = React.useMemo(() => {
     const term = search.trim().toLowerCase()
     return contacts.filter((contact) => {
       const matchesType = typeFilter === "ALL" || contact.contactType === typeFilter
       const matchesSearch = !term || contact.name.toLowerCase().includes(term)
-      return matchesType && matchesSearch
+      const hasLink = contact.id in portalLinks
+      const matchesPortal =
+        portalFilter === "ALL" ||
+        (portalFilter === "ACTIVE" && hasLink) ||
+        (portalFilter === "NONE" && contact.contactType === "BENEFICIARY" && !hasLink)
+      return matchesType && matchesSearch && matchesPortal
     })
-  }, [contacts, search, typeFilter])
+  }, [contacts, search, typeFilter, portalFilter, portalLinks])
 
   return (
     <div className="flex flex-1 flex-col gap-4 p-4">
@@ -79,6 +105,22 @@ export function ContactsView({ contacts }: { contacts: Contact[] }) {
             ))}
           </SelectContent>
         </Select>
+
+        <Select
+          value={portalFilter}
+          onValueChange={(value) => value && setPortalFilter(value as PortalFilter)}
+        >
+          <SelectTrigger className="w-52">
+            <SelectValue>{(value: PortalFilter) => portalFilterLabel[value]}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {(Object.keys(portalFilterLabel) as PortalFilter[]).map((value) => (
+              <SelectItem key={value} value={value}>
+                {portalFilterLabel[value]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {visible.length === 0 ? (
@@ -98,13 +140,35 @@ export function ContactsView({ contacts }: { contacts: Contact[] }) {
                   <div className="flex items-center gap-2">
                     <p className="text-sm font-medium">{contact.name}</p>
                     <Badge variant="secondary">{contactTypeLabel[contact.contactType]}</Badge>
-                    <EditContactDialog contact={contact} />
+                    <EditContactDialog
+                      contact={contact}
+                      extra={
+                        contact.contactType === "BENEFICIARY" ? (
+                          <PortalLinkCard
+                            contactId={contact.id}
+                            contactName={contact.name}
+                            link={portalLinks[contact.id]}
+                            permissions={portalPermissions}
+                          />
+                        ) : undefined
+                      }
+                    />
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {contact.document ? `${contact.document} · ` : "Documento pendente · "}
                     {personTypeLabel[contact.personType]}
                     {contact.legalName && ` · ${contact.legalName}`}
                   </p>
+                  {contact.contactType === "BENEFICIARY" && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                      <PortalLinkStatus link={portalLinks[contact.id]} />
+                      <PortalLinkQuickAction
+                        contactId={contact.id}
+                        link={portalLinks[contact.id]}
+                        permissions={portalPermissions}
+                      />
+                    </div>
+                  )}
                 </div>
                 <div className="text-right text-xs text-muted-foreground">
                   {contact.email && <p>{contact.email}</p>}
