@@ -4,6 +4,7 @@ import { POST } from "@/app/api/mcp/route"
 import { prismaAdmin } from "@/db/client"
 import { createTestOrganization, removeTestOrganizations, type TestOrg } from "@/db/__tests__/environment"
 import { authorizeUser } from "@/modules/oauth/__tests__/flow"
+import { listMcpTools } from "./catalog"
 
 let org: TestOrg
 let otherOrg: TestOrg
@@ -109,5 +110,13 @@ describe("MCP endpoint", () => {
     } finally {
       await prismaAdmin.membership.create({ data: { userId: org.userId, organizationId: org.id, role: membership.role } })
     }
+  })
+
+  it("catalogs the same tools the endpoint lists, for the Integrações screen", async () => {
+    const { body } = await rpc("tools/list")
+    const listed = (body.result.tools as { name: string }[]).map((tool) => tool.name)
+    const catalog = await listMcpTools()
+    expect(catalog.map((tool) => tool.name)).toEqual(listed)
+    expect(catalog.every((tool) => tool.title && tool.description && tool.readOnly)).toBe(true)
   })
 })

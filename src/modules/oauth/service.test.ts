@@ -7,9 +7,11 @@ import {
   OAuthError,
   createAuthorizationCode,
   exchangeToken,
+  listUserConnections,
   parseAuthorizationRequest,
   registerClient,
   resolveAccessToken,
+  revokeUserConnection,
 } from "./service"
 
 let org: TestOrg
@@ -112,6 +114,39 @@ describe("oauth service", () => {
     } finally {
       await prismaAdmin.user.update({ where: { id: org.userId }, data: { active: true } })
     }
+  })
+
+  it("lists the person's connections and revokes one, cutting its tokens", async () => {
+    const { client, tokens } = await authorizeUser(org.userId)
+    clientIds.push(client.client_id)
+    const grant = await resolveAccessToken(tokens.access_token)
+
+    const connections = await listUserConnections(org.userId)
+    const mine = connections.find((connection) => connection.id === grant?.grantId)
+    expect(mine).toMatchObject({ clientName: "Claude", scope: "read" })
+
+    // Someone else can't revoke it: the id is scoped to its owner.
+    const other = await createTestOrganization("OAuth other")
+    try {
+      await expect(revokeUserConnection(other.userId, mine!.id)).rejects.toThrow(/não encontrada/)
+    } finally {
+      await removeTestOrganizations([other.id])
+    }
+
+    await revokeUserConnection(org.userId, mine!.id)
+    expect(await resolveAccessToken(tokens.access_token)).toBeNull()
+    await expect(
+      exchangeToken({ grant_type: "refresh_token", refresh_token: tokens.refresh_token, client_id: client.client_id }),
+    ).rejects.toThrow(OAuthError)
+    expect((await listUserConnections(org.userId)).some((connection) => connection.id === mine!.id)).toBe(false)
+  })
+
+  it("leaves expired grants out of the connections list", async () => {
+    const { client, tokens } = await authorizeUser(org.userId)
+    clientIds.push(client.client_id)
+    const grant = await resolveAccessToken(tokens.access_token)
+    await prismaAdmin.oAuthGrant.update({ where: { id: grant!.grantId }, data: { refreshExpiresAt: new Date(Date.now() - 1000) } })
+    expect((await listUserConnections(org.userId)).some((connection) => connection.id === grant!.grantId)).toBe(false)
   })
 
   it("keeps OAuth rows away from the application role", async () => {

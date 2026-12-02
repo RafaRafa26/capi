@@ -2,6 +2,7 @@ import "server-only"
 
 import { prismaAdmin } from "@/db/client"
 import { generateToken, hashToken } from "@/modules/auth/tokens"
+import { BusinessError } from "@/shared/errors"
 import {
   ACCESS_TOKEN_SECONDS,
   AUTHORIZATION_CODE_SECONDS,
@@ -346,6 +347,56 @@ export async function resolveAccessToken(token: string | undefined): Promise<Acc
     scopes: grant.scope.split(" "),
     expiresAt: grant.accessExpiresAt,
   }
+}
+
+// ------------------------------------------------------- person's grants
+
+/** One app the person connected to the Capi, as the Integrações screen shows it. */
+export interface UserConnection {
+  id: string
+  clientName: string
+  scope: string
+  createdAt: Date
+  lastUsedAt: Date | null
+  /** After this the client can no longer refresh and has to be connected again. */
+  expiresAt: Date
+}
+
+/**
+ * The grants a person gave, still able to refresh. Expired ones are left out:
+ * they already stopped working and would only clutter the list.
+ */
+export async function listUserConnections(userId: string): Promise<UserConnection[]> {
+  const grants = await prismaAdmin.oAuthGrant.findMany({
+    where: { userId, refreshExpiresAt: { gt: new Date() } },
+    select: {
+      id: true,
+      scope: true,
+      createdAt: true,
+      lastUsedAt: true,
+      refreshExpiresAt: true,
+      client: { select: { name: true } },
+    },
+    orderBy: [{ lastUsedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+  })
+  return grants.map((grant) => ({
+    id: grant.id,
+    clientName: grant.client.name,
+    scope: grant.scope,
+    createdAt: grant.createdAt,
+    lastUsedAt: grant.lastUsedAt,
+    expiresAt: grant.refreshExpiresAt,
+  }))
+}
+
+/**
+ * Revoking is deleting the grant: its access token fails on the next call and
+ * its refresh token can't mint another. Scoped to the owner, so an id from
+ * someone else's grant is simply "not found".
+ */
+export async function revokeUserConnection(userId: string, grantId: string): Promise<void> {
+  const { count } = await prismaAdmin.oAuthGrant.deleteMany({ where: { id: grantId, userId } })
+  if (count === 0) throw new BusinessError("Conexão não encontrada. Atualize a página.")
 }
 
 /** Removes expired codes. Cheap enough to run on every authorization. */

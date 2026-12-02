@@ -63,8 +63,8 @@ export default async function AuthorizePage({ searchParams }: PageProps<"/oauth/
         <li className="flex gap-3">
           <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
           <span>
-            Para parar, remova o conector no Claude. O acesso expira sozinho após 30 dias sem uso, e perder o
-            acesso a uma empresa no Capi corta o acesso dela na hora.
+            Para parar, remova o conector no Claude ou desconecte em Configurações › Integrações no Capi. O acesso
+            expira sozinho após 30 dias sem uso, e perder o acesso a uma empresa no Capi corta o acesso dela na hora.
           </span>
         </li>
       </ul>
