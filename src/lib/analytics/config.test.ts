@@ -15,6 +15,11 @@ describe("PostHog region", () => {
     expect(posthogRegion(undefined, "https://eu.i.posthog.com")).toBe("eu")
   })
 
+  it("accepts the host pasted into the region variable", () => {
+    expect(posthogRegion("https://us.i.posthog.com", undefined)).toBe("us")
+    expect(posthogRegion("https://eu.i.posthog.com", undefined)).toBe("eu")
+  })
+
   it("defaults to eu", () => {
     expect(posthogRegion(undefined, undefined)).toBe("eu")
     expect(posthogRegion("brazil", undefined)).toBe("eu")

@@ -10,14 +10,15 @@ export const POSTHOG_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY ?? ""
 /**
  * "eu" (default, Frankfurt) or "us" — must match the PostHog project's
  * region, or PostHog rejects the key (404 on /config, 401 on /flags).
- * Read from NEXT_PUBLIC_POSTHOG_REGION ("us", "US", " us ") or, failing
- * that, from the NEXT_PUBLIC_POSTHOG_HOST that PostHog's setup page lists
- * (https://us.i.posthog.com).
+ * Read from NEXT_PUBLIC_POSTHOG_REGION ("us", "US", " us "), or from a
+ * PostHog host (https://us.i.posthog.com, as its setup page lists) set in
+ * NEXT_PUBLIC_POSTHOG_REGION or NEXT_PUBLIC_POSTHOG_HOST.
  */
 export function posthogRegion(region: string | undefined, host: string | undefined): "eu" | "us" {
   const explicit = region?.trim().toLowerCase()
   if (explicit === "us" || explicit === "eu") return explicit
-  return host && /(^|\/\/)us[.-]/i.test(host.trim()) ? "us" : "eu"
+  // A host pasted into either variable (https://us.i.posthog.com) also counts.
+  return [region, host].some((value) => value && /(^|\/\/)us[.-]/i.test(value.trim())) ? "us" : "eu"
 }
 
 const REGION = posthogRegion(process.env.NEXT_PUBLIC_POSTHOG_REGION, process.env.NEXT_PUBLIC_POSTHOG_HOST)
