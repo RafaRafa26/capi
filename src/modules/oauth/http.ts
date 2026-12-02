@@ -9,12 +9,25 @@ import { OAuthError } from "./service"
  * honoring the proxy's forwarded headers (Vercel sets them).
  */
 export function publicOrigin(request: Request): string {
+  const url = new URL(request.url)
+  return originFromHeaders(request.headers, { host: url.host, proto: url.protocol.replace(":", "") })
+}
+
+/**
+ * Same rule from a page, where there's no Request — only `headers()`. Must
+ * agree with publicOrigin, or the address shown on the Integrações screen
+ * wouldn't be the one the OAuth metadata names.
+ */
+export function originFromHeaders(
+  headers: Pick<Headers, "get">,
+  fallback: { host?: string; proto?: string } = {},
+): string {
   const configured = process.env.APP_URL?.replace(/\/+$/, "")
   if (configured) return configured
 
-  const url = new URL(request.url)
-  const host = request.headers.get("x-forwarded-host") ?? url.host
-  const proto = request.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "")
+  const host = headers.get("x-forwarded-host") ?? fallback.host ?? headers.get("host") ?? "localhost:3000"
+  const proto =
+    headers.get("x-forwarded-proto") ?? fallback.proto ?? (host.startsWith("localhost") ? "http" : "https")
   return `${proto}://${host}`
 }
 
