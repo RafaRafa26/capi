@@ -36,7 +36,7 @@ export async function copyPortalLink(path: string) {
   }
 }
 
-function formatAccess(date: Date) {
+export function formatAccess(date: Date) {
   const time = date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
   return date.toDateString() === new Date().toDateString() ? `hoje, ${time}` : `${formatDate(date)}, ${time}`
 }
@@ -142,11 +142,14 @@ export function PortalLinkCard({
   contactName,
   link,
   permissions,
+  variant = "card",
 }: {
   contactId: string
   contactName: string
   link: PortalLinkView | undefined
   permissions: PortalPermissions
+  /** "plain": sem moldura, para a aba Portal da ficha do contato. */
+  variant?: "card" | "plain"
 }) {
   const [pending, setPending] = React.useState(false)
   const [confirmRevoke, setConfirmRevoke] = React.useState(false)
@@ -175,13 +178,13 @@ export function PortalLinkCard({
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-lg border p-3">
+    <section className={variant === "card" ? "flex flex-col gap-3 rounded-lg border p-3" : "flex flex-col gap-4"}>
       <div className="flex items-center justify-between gap-2">
         <div>
           <p className="text-sm font-medium">Portal do favorecido</p>
           <p className="text-xs text-muted-foreground">Link fixo, sem login, só para visualizar as contas a receber dele.</p>
         </div>
-        {link && (
+        {link && variant === "card" && (
           <span
             className="inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[11px] font-medium"
             style={{ backgroundColor: "color-mix(in oklch, var(--positive) 15%, transparent)", color: "var(--positive)" }}
@@ -191,9 +194,11 @@ export function PortalLinkCard({
         )}
       </div>
 
-      {!permissions.configured && (
-        <p className="text-xs text-warning">
-          O portal não está configurado neste servidor (falta a variável PORTAL_LINK_SECRET).
+      {/* Configuração é assunto de quem administra; para os demais, o link só não aparece. */}
+      {!permissions.configured && permissions.canManage && (
+        <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+          O portal ainda não foi ativado neste servidor: falta configurar a chave dos links (variável PORTAL_LINK_SECRET
+          na hospedagem). Até lá, nenhum link é gerado nem abre.
         </p>
       )}
 
