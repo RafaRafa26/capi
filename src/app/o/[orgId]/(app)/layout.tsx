@@ -38,7 +38,9 @@ export default async function AppLayout({ children }: LayoutProps<"/o/[orgId]">)
           userName={session.name}
           userEmail={session.email}
         />
-        <SidebarInset className="overflow-y-auto">
+        {/* scrollbar-gutter: a faixa da barra fica reservada mesmo sem rolagem, então
+            a tela não muda de largura quando um filtro deixa a lista curta. */}
+        <SidebarInset className="overflow-y-auto [scrollbar-gutter:stable]">
           <HideValuesProvider>
             <MaybeEntrySheet enabled={canWrite}>
               <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-2 rounded-t-xl border-b bg-background transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
