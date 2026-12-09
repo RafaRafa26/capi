@@ -148,4 +148,19 @@ describe("buildAccountsReport", () => {
     expect(report.organizationDocument).toBe("12345678000190")
     expect(report.filtersLabel).toBe("Marcador: Cobrado")
   })
+
+  it("exports what the portal shows: the chosen group and situations, named in the filters line", () => {
+    const report = build(
+      [
+        entry({ dueDate: new Date(2026, 8, 20) }),
+        entry({ dueDate: new Date(2026, 10, 1) }),
+        entry({ settledAmount: 10_000, paidAt: new Date(2026, 8, 21), entryStatus: "SETTLED" }),
+      ],
+      "period=all&view=open&sit=OVERDUE",
+    )
+    expect(report.entries).toHaveLength(1)
+    expect(report.view).toBe("open")
+    expect(report.statuses).toEqual(["OVERDUE"])
+    expect(report.filtersLabel).toBe("Em aberto · Situação: Vencido")
+  })
 })

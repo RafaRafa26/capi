@@ -5,6 +5,9 @@
 import {
   applyAccountsFilters,
   deriveStatus,
+  filterByStatuses,
+  filterByView,
+  type EntryView,
   receivedTotal,
   type FilterChipKey,
   type AccountStatus,
@@ -12,11 +15,19 @@ import {
   type SortField,
 } from "@/lib/accounts/filter"
 import { chipLabel, kindConfig, statusLabel } from "@/lib/accounts/labels"
-import { chipOrder, parseChipsFromParams, parsePeriodFromParams } from "@/lib/accounts/params"
+import {
+  chipOrder,
+  parseChipsFromParams,
+  parsePeriodFromParams,
+  parseStatusesFromParams,
+  parseViewFromParams,
+} from "@/lib/accounts/params"
 import { formatDate } from "@/lib/format"
 import type { AccountEntry, LedgerKind } from "@/modules/accounts/types"
 
 export const NO_BENEFICIARY_LABEL = "Sem favorecido"
+
+const VIEW_LABEL: Record<EntryView, string> = { open: "Em aberto", received: "Recebidas", all: "Todas" }
 
 export interface ReportEntry {
   entry: AccountEntry
@@ -60,6 +71,10 @@ export interface AccountsReport {
   generatedAt: Date
   // O card de situação da tela — null em "Total do período".
   status: AccountStatus | null
+  /** O grupo escolhido no portal no celular (Em aberto / Recebidas / Todas); null fora dele. */
+  view: EntryView | null
+  /** As situações marcadas no filtro de situação do portal; vazio é todas. */
+  statuses: AccountStatus[]
   // A lista do PDF: cada lançamento uma vez, na ordem da tela.
   entries: ReportEntry[]
   // As seções por favorecido/fornecedor, usadas pelo XLSX.
@@ -104,9 +119,12 @@ export function buildAccountsReport({
   const search = params.get("q") ?? ""
   const chips = parseChipsFromParams(params)
   const status = (params.get("card") as AccountStatus | null) || null
+  const view = parseViewFromParams(params)
+  const statuses = parseStatusesFromParams(params)
 
   const { entries: filtered } = applyAccountsFilters(
-    entries.filter((entry) => entry.kind === kind),
+    // O arquivo sai com o que a tela mostra: o grupo e as situações escolhidos no portal.
+    filterByStatuses(filterByView(entries.filter((entry) => entry.kind === kind), view, today), statuses, today),
     {
       period,
       search,
@@ -153,7 +171,9 @@ export function buildAccountsReport({
   })
 
   const filters: string[] = []
+  if (view && view !== "all") filters.push(VIEW_LABEL[view])
   if (status) filters.push(`Situação: ${statusLabel(status, kind)}`)
+  if (statuses.length > 0) filters.push(`Situação: ${statuses.map((item) => statusLabel(item, kind)).join(", ")}`)
   for (const key of chipOrder) {
     const values = chips[key]
     if (values?.length && !hiddenFilters.includes(key)) filters.push(`${chipLabel[key]}: ${values.join(", ")}`)
@@ -175,6 +195,8 @@ export function buildAccountsReport({
     organizationName,
     organizationDocument,
     subject,
+    view,
+    statuses,
     title: kind === "pay" ? "Contas a pagar" : "Contas a receber",
     // Datas explícitas, não "Este mês": o arquivo é lido dias depois.
     periodLabel:

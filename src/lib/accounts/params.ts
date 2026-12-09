@@ -4,7 +4,15 @@
 // exactly what's on screen, one URLSearchParams read of the other.
 import { endOfDay, startOfDay } from "date-fns"
 
-import { getPeriodRange, type FilterChipKey, type FilterChips, type PeriodPreset, type PeriodRange } from "./filter"
+import {
+  getPeriodRange,
+  type AccountStatus,
+  type EntryView,
+  type FilterChipKey,
+  type FilterChips,
+  type PeriodPreset,
+  type PeriodRange,
+} from "./filter"
 
 export const chipOrder: FilterChipKey[] = ["client", "contact", "category", "paymentMethod", "bankAccount", "marker"]
 
@@ -36,7 +44,7 @@ export function decodeChipValues(raw: string): string[] {
   return raw.split(",").map(decodeURIComponent)
 }
 
-const PERIOD_PRESETS: PeriodPreset[] = ["today", "week", "month", "year", "last30", "last12months", "all", "custom"]
+const PERIOD_PRESETS: PeriodPreset[] = ["today", "week", "month", "year", "last30", "last12months", "next30", "all", "custom"]
 
 /**
  * O período nos params da URL. Um atalho no período atual ("Este mês") vai só
@@ -85,4 +93,20 @@ export function parseChipsFromParams(params: URLSearchParams): FilterChips {
     }
   }
   return chips
+}
+
+const VIEWS: EntryView[] = ["open", "received", "all"]
+const STATUSES: AccountStatus[] = ["OVERDUE", "DUE_TODAY", "UPCOMING", "PAID"]
+
+/** `view=open|received|all` — o grupo do portal no celular; ausente é sem filtro. */
+export function parseViewFromParams(params: URLSearchParams): EntryView | null {
+  const raw = params.get("view") as EntryView | null
+  return raw && VIEWS.includes(raw) ? raw : null
+}
+
+/** `sit=OVERDUE,DUE_TODAY` — situações escolhidas; valores desconhecidos são ignorados. */
+export function parseStatusesFromParams(params: URLSearchParams): AccountStatus[] {
+  const raw = params.get("sit")
+  if (!raw) return []
+  return raw.split(",").filter((value): value is AccountStatus => STATUSES.includes(value as AccountStatus))
 }

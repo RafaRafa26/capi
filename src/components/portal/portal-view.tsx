@@ -36,7 +36,14 @@ import {
   type SortField,
 } from "@/lib/accounts/filter"
 import { chipLabel, statusBadgeStyle, statusLabel } from "@/lib/accounts/labels"
-import { encodeChipValues, parseChipsFromParams, parsePeriodFromParams, periodToParams } from "@/lib/accounts/params"
+import {
+  encodeChipValues,
+  parseChipsFromParams,
+  parsePeriodFromParams,
+  parseStatusesFromParams,
+  parseViewFromParams,
+  periodToParams,
+} from "@/lib/accounts/params"
 import { formatBRL, formatDate } from "@/lib/format"
 import { markerBadgeStyle } from "@/lib/marker-colors"
 import { PORTAL_CHIP_KEYS, withPortalDefaults } from "@/lib/portal/params"
@@ -142,7 +149,25 @@ export function PortalView({ data }: { data: PortalData }) {
   const sortDirection = (searchParams.get("dir") as SortDirection | null) || "asc"
   const page = Number(searchParams.get("page") ?? "1") || 1
 
-  const exportHref = (format: "pdf" | "xlsx") => `${pathname}/${format}?${searchParams.toString()}`
+  // O celular guarda o grupo (Em aberto / Recebidas / Todas) e a situação no
+  // endereço, para o arquivo exportado sair igual à tela. O computador filtra
+  // a situação pelos cartões do topo e não tem grupo: o arquivo dele não leva esses dois.
+  const mobileView = parseViewFromParams(searchParams) ?? "open"
+  const statuses = parseStatusesFromParams(searchParams)
+
+  function exportHref(format: "pdf" | "xlsx") {
+    const params = new URLSearchParams(searchParams.toString())
+    params.delete("view")
+    params.delete("sit")
+    return `${pathname}/${format}?${params.toString()}`
+  }
+
+  function mobileExportHref(format: "pdf" | "xlsx") {
+    const params = new URLSearchParams(searchParams.toString())
+    params.delete("card")
+    params.set("view", mobileView)
+    return `${pathname}/${format}?${params.toString()}`
+  }
 
   function updateParams(patch: Record<string, string | null>, options: { resetPage?: boolean } = {}) {
     const params = new URLSearchParams(searchParams.toString())
@@ -232,8 +257,13 @@ export function PortalView({ data }: { data: PortalData }) {
     setChips(updated)
   }
 
+  function toggleStatus(status: AccountStatus) {
+    const next = statuses.includes(status) ? statuses.filter((item) => item !== status) : [...statuses, status]
+    updateParams({ sit: next.length > 0 ? next.join(",") : null })
+  }
+
   function clearMobileFilters() {
-    const patch: Record<string, string | null> = { period: "all", from: null, to: null }
+    const patch: Record<string, string | null> = { period: "all", from: null, to: null, sit: null }
     for (const key of PORTAL_CHIP_KEYS) patch[`f_${key}`] = null
     updateParams(patch)
   }
@@ -254,6 +284,11 @@ export function PortalView({ data }: { data: PortalData }) {
     [data.entries],
   )
   const activeChipKeys = PORTAL_CHIP_KEYS.filter((key) => key in chips)
+  const clientCounts = React.useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const entry of data.entries) counts.set(entry.contactName, (counts.get(entry.contactName) ?? 0) + 1)
+    return counts
+  }, [data.entries])
 
   const detailEntry = detailEntryId ? (data.entries.find((entry) => entry.id === detailEntryId) ?? null) : null
 
@@ -549,6 +584,10 @@ export function PortalView({ data }: { data: PortalData }) {
           beneficiaryName={data.beneficiaryName}
           entries={mobileEntries}
           today={today}
+          view={mobileView}
+          onViewChange={(view) => updateParams({ view })}
+          statuses={statuses}
+          onToggleStatus={toggleStatus}
           search={search}
           onSearch={(value) => updateParams({ q: value || null })}
           period={period}
@@ -556,9 +595,11 @@ export function PortalView({ data }: { data: PortalData }) {
           chips={chips}
           chipKeys={PORTAL_CHIP_KEYS}
           chipOptions={chipOptions}
+          clientCounts={clientCounts}
           onToggleChip={toggleChipValue}
+          onSetChip={applyChipValues}
           onClearFilters={clearMobileFilters}
-          exportHref={exportHref}
+          exportHref={mobileExportHref}
           onOpen={setDetailEntryId}
         />
       </div>

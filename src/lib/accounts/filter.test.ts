@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest"
 
 import {
   applyChips,
+  canShiftPeriod,
+  filterByStatuses,
+  filterByView,
   buildPageItems,
   computeSummary,
   deriveStatus,
@@ -323,5 +326,35 @@ describe("buildPageItems", () => {
 
   it("collapses with a single ellipsis when the current page is near the end", () => {
     expect(buildPageItems(10, 10)).toEqual([1, "ellipsis", 8, 9, 10])
+  })
+})
+
+describe("portal view and situation filters", () => {
+  const today = new Date(2026, 11, 9)
+  const overdue = { dueDate: new Date(2026, 10, 10), paidAt: null, settledAmount: 0 }
+  const partial = { dueDate: new Date(2026, 10, 25), paidAt: null, settledAmount: 900 }
+  const dueToday = { dueDate: today, paidAt: null, settledAmount: 0 }
+  const paid = { dueDate: new Date(2026, 9, 10), paidAt: new Date(2026, 9, 11), settledAmount: 4800 }
+  const all = [overdue, partial, dueToday, paid]
+
+  it("splits open and received, with a partial payment in both", () => {
+    expect(filterByView(all, "open", today)).toEqual([overdue, partial, dueToday])
+    expect(filterByView(all, "received", today)).toEqual([partial, paid])
+    expect(filterByView(all, "all", today)).toEqual(all)
+    expect(filterByView(all, null, today)).toEqual(all)
+  })
+
+  it("keeps any of the chosen situations, and everything when none is chosen", () => {
+    expect(filterByStatuses(all, ["OVERDUE", "DUE_TODAY"], today)).toEqual([overdue, partial, dueToday])
+    expect(filterByStatuses(all, ["PAID"], today)).toEqual([paid])
+    expect(filterByStatuses(all, [], today)).toEqual(all)
+  })
+
+  it("has a next-30-days period starting today", () => {
+    const range = getPeriodRange("next30", today)
+    expect(range.from?.getDate()).toBe(9)
+    expect(range.to?.getMonth()).toBe(0)
+    expect(range.to?.getDate()).toBe(7)
+    expect(canShiftPeriod("next30")).toBe(false)
   })
 })
