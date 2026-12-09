@@ -40,6 +40,8 @@ export type PeriodPreset =
   | "year"
   | "last30"
   | "last12months"
+  /** Os próximos 30 dias, a contar de hoje — o que vem por aí (portal no celular). */
+  | "next30"
   | "all"
   | "custom"
 
@@ -71,6 +73,8 @@ export function getPeriodRange(
       return { preset, from: startOfDay(subDays(reference, 29)), to: endOfDay(reference) }
     case "last12months":
       return { preset, from: startOfDay(subMonths(reference, 12)), to: endOfDay(reference) }
+    case "next30":
+      return { preset, from: startOfDay(reference), to: endOfDay(addDays(reference, 29)) }
     case "all":
       return { preset, from: null, to: null }
     case "custom":
@@ -83,7 +87,7 @@ export function getPeriodRange(
 }
 
 export function canShiftPeriod(preset: PeriodPreset): boolean {
-  return preset !== "all" && preset !== "custom"
+  return preset !== "all" && preset !== "custom" && preset !== "next30"
 }
 
 export function shiftPeriod(range: PeriodRange, direction: 1 | -1): PeriodRange {
@@ -139,6 +143,8 @@ export function periodLabel(range: PeriodRange, today: Date = new Date()): strin
       return isSameDay(range.to, today)
         ? "Últimos 12 meses"
         : `${formatDate(range.from)} – ${formatDate(range.to)}`
+    case "next30":
+      return isSameDay(range.from, today) ? "Próximos 30 dias" : `${formatDate(range.from)} – ${formatDate(range.to)}`
     case "custom":
       return `${formatDate(range.from)} – ${formatDate(range.to)}`
     default:
@@ -163,6 +169,33 @@ export function filterByPeriod<T extends { dueDate: Date }>(entries: T[], range:
     const time = entry.dueDate.getTime()
     return time >= from && time <= to
   })
+}
+
+/**
+ * O grupo de contas do portal no celular (RN-38): as que ainda têm algo a
+ * receber, as que já receberam algo (parciais inclusive) ou todas. Uma parcela
+ * paga em parte está nas duas primeiras.
+ */
+export type EntryView = "open" | "received" | "all"
+
+export function filterByView<T extends { dueDate: Date; paidAt: Date | null; settledAmount: number }>(
+  entries: T[],
+  view: EntryView | null,
+  today: Date,
+): T[] {
+  if (view === "open") return entries.filter((entry) => deriveStatus(entry, today) !== "PAID")
+  if (view === "received") return entries.filter((entry) => entry.settledAmount > 0)
+  return entries
+}
+
+/** Situação com mais de um valor ao mesmo tempo ("vencidas e que vencem hoje"); vazio é todas. */
+export function filterByStatuses<T extends { dueDate: Date; paidAt: Date | null }>(
+  entries: T[],
+  statuses: AccountStatus[],
+  today: Date,
+): T[] {
+  if (statuses.length === 0) return entries
+  return entries.filter((entry) => statuses.includes(deriveStatus(entry, today)))
 }
 
 export function filterBySearch<T extends { contactName: string; description: string; notes?: string | null }>(

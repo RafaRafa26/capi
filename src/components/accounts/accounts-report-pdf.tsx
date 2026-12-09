@@ -44,8 +44,12 @@ const statusColor: Record<ReportEntry["status"], string> = {
 
 // Com o card Recebidos/Pagos, a última coluna é o que foi quitado; nos demais,
 // o que ainda falta receber/pagar.
+function showsSettled(report: AccountsReport): boolean {
+  return report.status === "PAID" || report.view === "received"
+}
+
 function rowValue(item: ReportEntry, report: AccountsReport): number {
-  if (report.status === "PAID") return Math.min(item.entry.settledAmount, item.entry.amount)
+  if (showsSettled(report)) return Math.min(item.entry.settledAmount, item.entry.amount)
   return item.openAmount
 }
 
@@ -55,7 +59,7 @@ function plural(count: number) {
 
 function EntryRow({ item, index, report }: { item: ReportEntry; index: number; report: AccountsReport }) {
   const { entry } = item
-  const showPaidAt = report.status === "PAID"
+  const showPaidAt = showsSettled(report)
   const marker = entry.marker ? markerPrintColor(entry.marker.color) : null
   const value = rowValue(item, report)
   return (
@@ -90,10 +94,11 @@ function EntryRow({ item, index, report }: { item: ReportEntry; index: number; r
 
 export function AccountsReportPdf({ report, generatedAt = new Date() }: { report: AccountsReport; generatedAt?: Date }) {
   const config = kindConfig[report.kind]
-  const isPaid = report.status === "PAID"
+  const isPaid = showsSettled(report)
   const valueLabel = isPaid ? config.paidLabel : config.amountColumnLabel
   const count = report.entries.length
-  const filters = [report.status === null ? "Situação: todas" : null, report.filtersLabel || null].filter(Boolean).join(" · ")
+  const anySituation = report.status === null && report.statuses.length === 0
+  const filters = [report.filtersLabel || null, anySituation ? "Situação: todas" : null].filter(Boolean).join(" · ")
   const totalValue = report.entries.reduce((sum, item) => sum + rowValue(item, report), 0)
   const totalAmount = report.entries.reduce((sum, item) => sum + item.entry.amount, 0)
 

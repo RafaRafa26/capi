@@ -1,15 +1,27 @@
 "use client"
 
 import * as React from "react"
-import { DownloadIcon, FileSpreadsheetIcon, FileTextIcon, FilterIcon, SearchIcon } from "lucide-react"
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, DownloadIcon, FilterIcon, SearchIcon, XIcon } from "lucide-react"
 
-import { PeriodFilter } from "@/components/accounts/period-filter"
 import { Button } from "@/components/ui/button"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { deriveStatus, receivedTotal, type AccountStatus, type FilterChipKey, type FilterChips, type PeriodRange } from "@/lib/accounts/filter"
+import {
+  deriveStatus,
+  filterByStatuses,
+  filterByView,
+  getPeriodRange,
+  periodLabel,
+  receivedTotal,
+  type AccountStatus,
+  type EntryView,
+  type FilterChipKey,
+  type FilterChips,
+  type PeriodPreset,
+  type PeriodRange,
+} from "@/lib/accounts/filter"
 import { chipLabel } from "@/lib/accounts/labels"
+import { fromParamDate, toParamDate } from "@/lib/accounts/params"
 import { formatBRL } from "@/lib/format"
 import { markerBadgeStyle } from "@/lib/marker-colors"
 import { cn } from "@/lib/utils"
@@ -21,7 +33,7 @@ import type { AccountEntry } from "@/modules/accounts/types"
 // Os filtros e a exportação são os mesmos da versão de computador
 // (portal-view.tsx), só reorganizados: filtros numa gaveta que sobe de baixo.
 
-export type MobileView = "open" | "received" | "all"
+export type MobileView = EntryView
 
 const VIEW_LABEL: Record<MobileView, string> = { open: "Em aberto", received: "Recebidas", all: "Todas" }
 
@@ -261,86 +273,451 @@ function Row({
 
 // ---------------------------------------------------------------- filtros
 
-function TogglePill({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: React.ReactNode }) {
+const STATUS_ORDER: AccountStatus[] = ["OVERDUE", "DUE_TODAY", "UPCOMING", "PAID"]
+const STATUS_LABEL: Record<AccountStatus, string> = {
+  OVERDUE: "Vencido",
+  DUE_TODAY: "Vence hoje",
+  UPCOMING: "A vencer",
+  PAID: "Recebido",
+}
+const STATUS_TONE: Record<AccountStatus, string> = {
+  OVERDUE: TONE.overdue,
+  DUE_TODAY: TONE.today,
+  UPCOMING: TONE.upcoming,
+  PAID: TONE.received,
+}
+
+const PERIOD_OPTIONS: { preset: PeriodPreset; label: string }[] = [
+  { preset: "all", label: "Todo o período" },
+  { preset: "month", label: "Este mês" },
+  { preset: "next30", label: "Próximos 30 dias" },
+  { preset: "year", label: "Este ano" },
+  { preset: "custom", label: "Escolher datas" },
+]
+
+/** Sem acento e em minúsculas — "jose" acha "José". */
+function normalize(text: string): string {
+  return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase()
+}
+
+function TogglePill({
+  selected,
+  onClick,
+  tone,
+  disabled,
+  children,
+}: {
+  selected: boolean
+  onClick: () => void
+  tone?: string
+  disabled?: boolean
+  children: React.ReactNode
+}) {
   return (
     <button
       type="button"
       aria-pressed={selected}
       onClick={onClick}
+      disabled={disabled}
       className={cn(
-        "rounded-full border px-3 py-1.5 text-[13px] font-medium",
+        "rounded-full border px-3 py-1.5 text-[13px] font-medium disabled:opacity-40",
         selected ? "border-foreground bg-foreground text-background" : "bg-card text-muted-foreground",
       )}
+      style={selected && tone ? { backgroundColor: tone, borderColor: tone, color: "var(--background)" } : undefined}
     >
       {children}
     </button>
   )
 }
 
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-xs font-semibold text-muted-foreground">{title}</p>
+      {children}
+    </div>
+  )
+}
+
+/** Opções prontas e, em "Escolher datas", De e Até no calendário do próprio celular. */
+function PeriodSection({
+  period,
+  onPeriodChange,
+  today,
+}: {
+  period: PeriodRange
+  onPeriodChange: (range: PeriodRange) => void
+  today: Date
+}) {
+  const [custom, setCustom] = React.useState(period.preset === "custom")
+  const [from, setFrom] = React.useState(period.preset === "custom" && period.from ? toParamDate(period.from) : "")
+  const [to, setTo] = React.useState(period.preset === "custom" && period.to ? toParamDate(period.to) : "")
+  const selected: PeriodPreset = custom ? "custom" : period.preset
+
+  function choose(preset: PeriodPreset) {
+    if (preset === "custom") {
+      setCustom(true)
+      return
+    }
+    setCustom(false)
+    onPeriodChange(getPeriodRange(preset, today))
+  }
+
+  function changeDate(which: "from" | "to", value: string) {
+    const nextFrom = which === "from" ? value : from
+    const nextTo = which === "to" ? value : to
+    if (which === "from") setFrom(value)
+    else setTo(value)
+    const start = fromParamDate(nextFrom)
+    const end = fromParamDate(nextTo)
+    if (!start || !end) return
+    // Datas trocadas viram o intervalo certo, em vez de uma lista vazia.
+    const [first, last] = start <= end ? [start, end] : [end, start]
+    onPeriodChange(getPeriodRange("custom", today, { from: first, to: last }))
+  }
+
+  return (
+    <Section title="Vencimento">
+      <div className="flex flex-wrap gap-2">
+        {PERIOD_OPTIONS.map((option) => (
+          <TogglePill key={option.preset} selected={selected === option.preset} onClick={() => choose(option.preset)}>
+            {option.label}
+          </TogglePill>
+        ))}
+      </div>
+      {custom && (
+        <div className="grid grid-cols-2 gap-2">
+          <label className="flex flex-col gap-1 rounded-xl border bg-card px-3 py-2">
+            <span className="text-[11px] font-semibold text-muted-foreground">De</span>
+            <input
+              type="date"
+              value={from}
+              onChange={(event) => changeDate("from", event.target.value)}
+              className="w-full bg-transparent text-base outline-none [color-scheme:light_dark]"
+            />
+          </label>
+          <label className="flex flex-col gap-1 rounded-xl border bg-card px-3 py-2">
+            <span className="text-[11px] font-semibold text-muted-foreground">Até</span>
+            <input
+              type="date"
+              value={to}
+              onChange={(event) => changeDate("to", event.target.value)}
+              className="w-full bg-transparent text-base outline-none [color-scheme:light_dark]"
+            />
+          </label>
+        </div>
+      )}
+    </Section>
+  )
+}
+
+/** A tela de clientes da gaveta: busca e caixas de marcar, os marcados no topo. */
+function ClientPicker({
+  options,
+  counts,
+  selected,
+  onApply,
+  onBack,
+}: {
+  options: string[]
+  counts: Map<string, number>
+  selected: string[]
+  onApply: (values: string[]) => void
+  onBack: () => void
+}) {
+  const [query, setQuery] = React.useState("")
+  const [draft, setDraft] = React.useState(() => new Set(selected))
+  const term = normalize(query.trim())
+  const matches = options.filter((name) => !term || normalize(name).includes(term))
+  const checked = matches.filter((name) => draft.has(name))
+  const unchecked = matches.filter((name) => !draft.has(name))
+
+  function toggle(name: string) {
+    setDraft((current) => {
+      const next = new Set(current)
+      if (next.has(name)) next.delete(name)
+      else next.add(name)
+      return next
+    })
+  }
+
+  const item = (name: string) => (
+    <button
+      key={name}
+      type="button"
+      role="checkbox"
+      aria-checked={draft.has(name)}
+      onClick={() => toggle(name)}
+      className="flex w-full items-center gap-3 border-b px-4 py-2.5 text-left active:bg-muted/60"
+    >
+      <span
+        className={cn(
+          "grid size-5 shrink-0 place-items-center rounded-md border-2",
+          draft.has(name) ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/50",
+        )}
+      >
+        {draft.has(name) && <CheckIcon className="size-3.5" strokeWidth={3} />}
+      </span>
+      <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium">{name}</span>
+      <span className="text-xs text-muted-foreground tabular-nums">{counts.get(name) ?? 0}</span>
+    </button>
+  )
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex items-center justify-between border-b px-2 py-2">
+        <Button variant="ghost" size="sm" onClick={onBack}>
+          <ChevronLeftIcon />
+          Filtros
+        </Button>
+        <p className="text-base font-semibold">Cliente</p>
+        <Button variant="ghost" size="sm" onClick={() => setDraft(new Set())} disabled={draft.size === 0}>
+          Limpar
+        </Button>
+      </div>
+      <div className="relative px-4 pt-3 pb-2">
+        <SearchIcon className="pointer-events-none absolute top-1/2 left-6.5 mt-0.5 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          placeholder="Buscar cliente"
+          className="h-10 pl-8 text-base"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {checked.length > 0 && (
+          <>
+            <p className="px-4 pt-2 pb-1 text-[11px] font-bold text-muted-foreground">Selecionados</p>
+            {checked.map(item)}
+          </>
+        )}
+        {unchecked.length > 0 && (
+          <>
+            <p className="px-4 pt-2 pb-1 text-[11px] font-bold text-muted-foreground">
+              {term ? "Resultados" : "Todos os clientes"}
+            </p>
+            {unchecked.map(item)}
+          </>
+        )}
+        {matches.length === 0 && <p className="px-4 py-10 text-center text-sm text-muted-foreground">Nenhum cliente com esse nome.</p>}
+      </div>
+      <div className="border-t p-4">
+        <Button className="h-10 w-full" onClick={() => onApply([...draft])}>
+          {draft.size === 0 ? "Aplicar · todos os clientes" : `Aplicar · ${draft.size === 1 ? "1 cliente" : `${draft.size} clientes`}`}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 function FiltersSheet({
   open,
   onOpenChange,
+  statuses,
+  statusCounts,
+  onToggleStatus,
   period,
   onPeriodChange,
   today,
   chips,
   chipKeys,
   chipOptions,
+  clientCounts,
   onToggle,
+  onSetChip,
   onClear,
   resultCount,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  statuses: AccountStatus[]
+  statusCounts: Record<AccountStatus, number>
+  onToggleStatus: (status: AccountStatus) => void
   period: PeriodRange
   onPeriodChange: (range: PeriodRange) => void
   today: Date
   chips: FilterChips
   chipKeys: FilterChipKey[]
   chipOptions: Partial<Record<FilterChipKey, string[]>>
+  clientCounts: Map<string, number>
   onToggle: (key: FilterChipKey, value: string) => void
+  onSetChip: (key: FilterChipKey, values: string[]) => void
   onClear: () => void
   resultCount: number
 }) {
+  const [panel, setPanel] = React.useState<"main" | "client">("main")
+  const clients = chips.client ?? []
+
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="max-h-[85svh] gap-0 rounded-t-2xl p-0">
-        <SheetHeader className="px-4 pt-4 pb-2">
-          <SheetTitle>Filtros</SheetTitle>
-        </SheetHeader>
-        <div className="flex flex-col gap-4 overflow-y-auto px-4 pb-4">
-          <PeriodFilter value={period} onChange={onPeriodChange} today={today} />
-          {chipKeys.map((key) => {
-            const options = chipOptions[key] ?? []
-            if (options.length === 0) return null
-            return (
-              <div key={key} className="flex flex-col gap-2">
-                <p className="text-xs font-semibold text-muted-foreground">{chipLabel[key]}</p>
+    <Sheet
+      open={open}
+      onOpenChange={(next) => {
+        onOpenChange(next)
+        if (!next) setPanel("main")
+      }}
+    >
+      <SheetContent side="bottom" className="gap-0 rounded-t-2xl p-0 data-[side=bottom]:h-[88svh]" showCloseButton={panel === "main"}>
+        {panel === "client" ? (
+          <ClientPicker
+            options={chipOptions.client ?? []}
+            counts={clientCounts}
+            selected={clients}
+            onBack={() => setPanel("main")}
+            onApply={(values) => {
+              onSetChip("client", values)
+              setPanel("main")
+            }}
+          />
+        ) : (
+          <>
+            <SheetHeader className="px-4 pt-4 pb-2">
+              <SheetTitle>Filtros</SheetTitle>
+            </SheetHeader>
+            <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4">
+              <Section title="Situação">
                 <div className="flex flex-wrap gap-2">
-                  {options.map((value) => (
+                  {STATUS_ORDER.map((status) => (
                     <TogglePill
-                      key={value}
-                      selected={chips[key]?.includes(value) ?? false}
-                      onClick={() => onToggle(key, value)}
+                      key={status}
+                      selected={statuses.includes(status)}
+                      tone={STATUS_TONE[status]}
+                      disabled={statusCounts[status] === 0 && !statuses.includes(status)}
+                      onClick={() => onToggleStatus(status)}
                     >
-                      {value}
+                      {STATUS_LABEL[status]} <span className="opacity-60 tabular-nums">{statusCounts[status]}</span>
                     </TogglePill>
                   ))}
                 </div>
+              </Section>
+
+              <PeriodSection period={period} onPeriodChange={onPeriodChange} today={today} />
+
+              {(chipOptions.client?.length ?? 0) > 0 && (
+                <Section title="Cliente">
+                  <button
+                    type="button"
+                    onClick={() => setPanel("client")}
+                    className="flex items-center justify-between gap-3 rounded-xl border bg-card px-3 py-2.5 text-left"
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-[13.5px] font-semibold">
+                        {clients.length === 0
+                          ? "Todos os clientes"
+                          : clients.length === 1
+                            ? "1 cliente"
+                            : `${clients.length} clientes`}
+                      </span>
+                      {clients.length > 0 && (
+                        <span className="block truncate text-xs text-muted-foreground">{clients.join(", ")}</span>
+                      )}
+                    </span>
+                    <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
+                  </button>
+                </Section>
+              )}
+
+              {chipKeys
+                .filter((key) => key !== "client")
+                .map((key) => {
+                  const options = chipOptions[key] ?? []
+                  if (options.length === 0) return null
+                  return (
+                    <Section key={key} title={chipLabel[key]}>
+                      <div className="flex flex-wrap gap-2">
+                        {options.map((value) => (
+                          <TogglePill
+                            key={value}
+                            selected={chips[key]?.includes(value) ?? false}
+                            onClick={() => onToggle(key, value)}
+                          >
+                            {value}
+                          </TogglePill>
+                        ))}
+                      </div>
+                    </Section>
+                  )
+                })}
+            </div>
+            <div className="flex gap-2 border-t p-4">
+              <Button variant="outline" className="h-10 flex-1" onClick={onClear}>
+                Limpar
+              </Button>
+              <Button className="h-10 flex-1" onClick={() => onOpenChange(false)}>
+                Ver {plural(resultCount)}
+              </Button>
+            </div>
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+/** Antes de gerar o arquivo, o que vai nele: exatamente o que está na tela. */
+function ExportSheet({
+  open,
+  onOpenChange,
+  summary,
+  exportHref,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  summary: [string, string][]
+  exportHref: (format: "pdf" | "xlsx") => string
+}) {
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="bottom" className="gap-0 rounded-t-2xl p-0">
+        <SheetHeader className="px-4 pt-4 pb-1">
+          <SheetTitle>Exportar</SheetTitle>
+        </SheetHeader>
+        <div className="flex flex-col gap-3 px-4 pb-4">
+          <p className="text-sm text-muted-foreground">O arquivo sai com o que está na tela:</p>
+          <dl className="flex flex-col gap-1.5 rounded-xl border bg-card px-3 py-2.5 text-[13px]">
+            {summary.map(([label, value]) => (
+              <div key={label} className="flex justify-between gap-4">
+                <dt className="shrink-0 text-muted-foreground">{label}</dt>
+                <dd className="min-w-0 text-right font-semibold">{value}</dd>
               </div>
-            )
-          })}
+            ))}
+          </dl>
         </div>
         <div className="flex gap-2 border-t p-4">
-          <Button variant="outline" className="h-10 flex-1" onClick={onClear}>
-            Limpar
+          <Button
+            variant="outline"
+            className="h-10 flex-1"
+            nativeButton={false}
+            render={<a href={exportHref("xlsx")} download onClick={() => onOpenChange(false)} />}
+          >
+            Excel (.xlsx)
           </Button>
-          <Button className="h-10 flex-1" onClick={() => onOpenChange(false)}>
-            Ver {plural(resultCount)}
+          <Button
+            className="h-10 flex-1"
+            nativeButton={false}
+            render={<a href={exportHref("pdf")} target="_blank" rel="noopener" onClick={() => onOpenChange(false)} />}
+          >
+            PDF
           </Button>
         </div>
       </SheetContent>
     </Sheet>
+  )
+}
+
+/** Uma etiqueta de filtro ativo, com "×" para tirar sem abrir a gaveta. */
+function ActiveFilter({ label, onRemove }: { label: string; onRemove: () => void }) {
+  return (
+    <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-secondary py-1 pr-1 pl-3 text-xs font-semibold text-secondary-foreground">
+      <span className="truncate">{label}</span>
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`Tirar o filtro ${label}`}
+        className="grid size-5 shrink-0 place-items-center rounded-full hover:bg-background/40"
+      >
+        <XIcon className="size-3" />
+      </button>
+    </span>
   )
 }
 
@@ -349,8 +726,12 @@ function FiltersSheet({
 export function PortalMobile({
   organizationName,
   beneficiaryName,
-  entries,
+  entries: baseEntries,
   today,
+  view,
+  onViewChange,
+  statuses,
+  onToggleStatus,
   search,
   onSearch,
   period,
@@ -358,16 +739,22 @@ export function PortalMobile({
   chips,
   chipKeys,
   chipOptions,
+  clientCounts,
   onToggleChip,
+  onSetChip,
   onClearFilters,
   exportHref,
   onOpen,
 }: {
   organizationName: string
   beneficiaryName: string
-  /** Já filtradas por período, busca e filtros da gaveta, por vencimento. */
+  /** Filtradas por período, busca e filtros da gaveta (menos situação), por vencimento. */
   entries: AccountEntry[]
   today: Date
+  view: MobileView
+  onViewChange: (view: MobileView) => void
+  statuses: AccountStatus[]
+  onToggleStatus: (status: AccountStatus) => void
   search: string
   onSearch: (value: string) => void
   period: PeriodRange
@@ -375,18 +762,21 @@ export function PortalMobile({
   chips: FilterChips
   chipKeys: FilterChipKey[]
   chipOptions: Partial<Record<FilterChipKey, string[]>>
+  clientCounts: Map<string, number>
   onToggleChip: (key: FilterChipKey, value: string) => void
+  onSetChip: (key: FilterChipKey, values: string[]) => void
   onClearFilters: () => void
   exportHref: (format: "pdf" | "xlsx") => string
   onOpen: (id: string) => void
 }) {
-  const [view, setView] = React.useState<MobileView>("open")
   const [filtersOpen, setFiltersOpen] = React.useState(false)
+  const [exportOpen, setExportOpen] = React.useState(false)
 
-  const openEntries = entries.filter((entry) => deriveStatus(entry, today) !== "PAID")
-  const receivedEntries = entries
-    .filter((entry) => entry.settledAmount > 0)
-    .sort((a, b) => (lastReceipt(b)?.getTime() ?? 0) - (lastReceipt(a)?.getTime() ?? 0))
+  const entries = filterByStatuses(baseEntries, statuses, today)
+  const openEntries = filterByView(entries, "open", today)
+  const receivedEntries = filterByView(entries, "received", today).sort(
+    (a, b) => (lastReceipt(b)?.getTime() ?? 0) - (lastReceipt(a)?.getTime() ?? 0),
+  )
   const counts: Record<MobileView, number> = {
     open: openEntries.length,
     received: receivedEntries.length,
@@ -403,8 +793,38 @@ export function PortalMobile({
         sum + (view === "received" ? receivedTotal(entry) : view === "open" ? openAmount(entry) : adjustedTotal(entry)),
       0,
     )
-  const activeFilters =
-    Object.values(chips).reduce((sum, values) => sum + (values?.length ?? 0), 0) + (period.preset === "all" ? 0 : 1)
+
+  // A contagem de cada situação dentro do grupo escolhido — em Em aberto, Recebido fica em zero.
+  const statusCounts = React.useMemo(() => {
+    const result: Record<AccountStatus, number> = { OVERDUE: 0, DUE_TODAY: 0, UPCOMING: 0, PAID: 0 }
+    for (const entry of filterByView(baseEntries, view, today)) result[deriveStatus(entry, today)] += 1
+    return result
+  }, [baseEntries, view, today])
+
+  const clients = chips.client ?? []
+  const otherChips = chipKeys.filter((key) => key !== "client").flatMap((key) => (chips[key] ?? []).map((value) => ({ key, value })))
+  const active: { label: string; remove: () => void }[] = [
+    ...statuses.map((status) => ({ label: STATUS_LABEL[status], remove: () => onToggleStatus(status) })),
+    ...(period.preset === "all"
+      ? []
+      : [{ label: periodLabel(period, today), remove: () => onPeriodChange(getPeriodRange("all", today)) }]),
+    ...(clients.length > 0
+      ? [{ label: clients.length === 1 ? clients[0] : `${clients.length} clientes`, remove: () => onSetChip("client", []) }]
+      : []),
+    ...otherChips.map(({ key, value }) => ({ label: value, remove: () => onToggleChip(key, value) })),
+  ]
+
+  const exportSummary: [string, string][] = [
+    ["Mostrando", VIEW_LABEL[view]],
+    ["Situação", statuses.length > 0 ? statuses.map((status) => STATUS_LABEL[status]).join(", ") : "Todas"],
+    ["Vencimento", period.preset === "all" ? "Todo o período" : periodLabel(period, today)],
+    ["Clientes", clients.length > 0 ? clients.join(", ") : "Todos"],
+    ...chipKeys
+      .filter((key) => key !== "client" && (chips[key]?.length ?? 0) > 0)
+      .map((key): [string, string] => [chipLabel[key], chips[key]!.join(", ")]),
+    ...(search ? [["Busca", `"${search}"`] as [string, string]] : []),
+    ["Lançamentos", String(listed.length)],
+  ]
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -413,21 +833,9 @@ export function PortalMobile({
           <p className="truncate text-xs font-medium text-muted-foreground">{organizationName}</p>
           <p className="truncate text-base font-bold tracking-tight">{beneficiaryName}</p>
         </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" size="icon" aria-label="Exportar" />}>
-            <DownloadIcon />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem render={<a href={exportHref("pdf")} target="_blank" rel="noopener" />}>
-              <FileTextIcon />
-              PDF
-            </DropdownMenuItem>
-            <DropdownMenuItem render={<a href={exportHref("xlsx")} download />}>
-              <FileSpreadsheetIcon />
-              Excel (.xlsx)
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <Button variant="outline" size="icon" aria-label="Exportar" onClick={() => setExportOpen(true)}>
+          <DownloadIcon />
+        </Button>
       </header>
 
       <div className="flex flex-col gap-3 px-4 pt-3">
@@ -440,7 +848,7 @@ export function PortalMobile({
               type="button"
               role="tab"
               aria-selected={view === key}
-              onClick={() => setView(key)}
+              onClick={() => onViewChange(key)}
               className={cn(
                 "rounded-lg py-2 text-[13px] font-semibold whitespace-nowrap",
                 view === key ? "bg-foreground text-background" : "text-muted-foreground",
@@ -464,13 +872,21 @@ export function PortalMobile({
           <Button variant="outline" className="h-10" onClick={() => setFiltersOpen(true)}>
             <FilterIcon />
             Filtros
-            {activeFilters > 0 && (
+            {active.length > 0 && (
               <span className="grid size-5 place-items-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">
-                {activeFilters}
+                {active.length}
               </span>
             )}
           </Button>
         </div>
+
+        {active.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {active.map((filter) => (
+              <ActiveFilter key={filter.label} label={filter.label} onRemove={filter.remove} />
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="mt-2 flex-1">
@@ -498,16 +914,23 @@ export function PortalMobile({
       <FiltersSheet
         open={filtersOpen}
         onOpenChange={setFiltersOpen}
+        statuses={statuses}
+        statusCounts={statusCounts}
+        onToggleStatus={onToggleStatus}
         period={period}
         onPeriodChange={onPeriodChange}
         today={today}
         chips={chips}
         chipKeys={chipKeys}
         chipOptions={chipOptions}
+        clientCounts={clientCounts}
         onToggle={onToggleChip}
+        onSetChip={onSetChip}
         onClear={onClearFilters}
         resultCount={listed.length}
       />
+
+      <ExportSheet open={exportOpen} onOpenChange={setExportOpen} summary={exportSummary} exportHref={exportHref} />
     </div>
   )
 }
