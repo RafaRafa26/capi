@@ -22,6 +22,10 @@ export async function loadPortalReport(request: NextRequest, token: string): Pro
     kind: "rec",
     params: portalReportParams(request.nextUrl.searchParams, access.contactName),
     organizationName: access.organizationName,
+    organizationDocument: access.organizationDocument || null,
+    // O favorecido é o assunto do relatório, não um filtro escolhido.
+    subject: { label: "Favorecido", value: access.contactName },
+    hiddenFilters: ["contact"],
     today: businessToday(),
   })
 }

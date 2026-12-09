@@ -292,6 +292,7 @@ Todo serviço que altera custódia executa dentro de uma transação de banco. C
 Toda consulta recebe o contexto de organização; RLS é rede de proteção, não substituto do filtro explícito.
 Segredos exclusivamente em variáveis de ambiente. Nunca no código, nunca no Git.
 Nunca desenvolver apontando para o banco de produção.
+Todo relatório em PDF usa o padrão de `src/components/pdf/` (faixa roxa, cabeçalho em duas pontas, linha de assunto, painel de resumo lilás, tabela com cabeçalho lilás e linhas zebradas, rodapé "Empresa · Relatório · gerado pelo Capi"), tirado do extrato do favorecido. Relatório novo monta o miolo com essas peças em vez de copiar estilos.
 O banco de preview da Vercel ganha, no build, uma empresa de demonstração do portal do favorecido (`src/db/seed-preview.ts`, login `portal-demo@capi.test`): só com `VERCEL_ENV=preview`, uma vez, e sem derrubar o build se falhar.
 Toda entrada externa validada na fronteira.
 Commits pequenos e frequentes; refatoração e feature em commits separados.

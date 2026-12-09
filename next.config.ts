@@ -5,12 +5,6 @@ import { POSTHOG_ASSETS_HOST, POSTHOG_INGEST_HOST, POSTHOG_PROXY_PATH } from "./
 const nextConfig: NextConfig = {
   /* config options here */
   devIndicators: false,
-  // Os .ttf dos PDFs são lidos do disco (src/lib/pdf-fonts.ts), então o
-  // rastreio de arquivos do build não os acha sozinho.
-  outputFileTracingIncludes: {
-    "/o/*/reports/**": ["./src/assets/fonts/**/*"],
-    "/f/*/pdf": ["./src/assets/fonts/**/*"],
-  },
   // PostHog through our own domain (see src/lib/analytics/config.ts), so ad
   // blockers don't drop the events. Its API paths end in a slash.
   skipTrailingSlashRedirect: true,
