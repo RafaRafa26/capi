@@ -38,12 +38,19 @@ const ENTRY_INCLUDE = {
 
 type EntryWithRelations = Awaited<ReturnType<typeof loadEntries>>[number]
 
-function loadEntries(tx: Tx, where: { type?: "RECEIVABLE" | "PAYABLE"; id?: string }) {
+function loadEntries(tx: Tx, where: { type?: "RECEIVABLE" | "PAYABLE"; id?: string; beneficiaryId?: string }) {
+  const { beneficiaryId, ...rest } = where
   return tx.entry.findMany({
     // One query with JOINs instead of ~10 sequential ones (one per relation).
     relationLoadStrategy: "join",
     // Transferência (RN-15) não é conta a receber/pagar — nem buscada por id.
-    where: { ...where, type: where.type ?? { in: ["RECEIVABLE", "PAYABLE"] }, status: { not: "CANCELED" } },
+    where: {
+      ...rest,
+      type: rest.type ?? { in: ["RECEIVABLE", "PAYABLE"] },
+      status: { not: "CANCELED" },
+      // A venda (parcelada ou avulsa) com destinação para este favorecido.
+      ...(beneficiaryId ? { sale: { allocations: { some: { beneficiaryId } } } } : {}),
+    },
     include: ENTRY_INCLUDE,
     orderBy: { dueDate: "asc" },
   })
@@ -138,6 +145,18 @@ export async function listPayables(organizationId: string): Promise<AccountEntry
 export async function listReceivables(organizationId: string): Promise<AccountEntry[]> {
   return withOrganization(organizationId, async (tx) => {
     const entries = await loadEntries(tx, { type: "RECEIVABLE" })
+    return entries.map((entry) => toAccountEntry(entry, "rec"))
+  })
+}
+
+/**
+ * As contas a receber que envolvem um favorecido: toda parcela de venda —
+ * parcelada, recorrente ou de parcela única (o "avulso" com repasse, RN-28) —
+ * cuja destinação inclui ele. É o que o portal do favorecido mostra (RN-38).
+ */
+export async function listReceivablesForBeneficiary(organizationId: string, beneficiaryId: string): Promise<AccountEntry[]> {
+  return withOrganization(organizationId, async (tx) => {
+    const entries = await loadEntries(tx, { type: "RECEIVABLE", beneficiaryId })
     return entries.map((entry) => toAccountEntry(entry, "rec"))
   })
 }

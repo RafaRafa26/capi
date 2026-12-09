@@ -26,11 +26,12 @@ import {
   statusBadgeStyle,
   statusLabel,
 } from "@/lib/accounts/labels"
+import { allocationsAreCredited, installmentAllocations as allocationsOfInstallment } from "@/lib/accounts/allocations"
 import { categoryColor } from "@/lib/category-color"
 import { formatBRL, formatDate } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import type { AccountEntry, LedgerKind } from "@/modules/accounts/types"
-import { computeBeneficiaryShare, netSettledAmount } from "@/modules/settlements/domain"
+import { netSettledAmount } from "@/modules/settlements/domain"
 import { useOrgPath } from "@/hooks/use-org-path"
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
@@ -135,28 +136,8 @@ export function EntryDetailSheet({
   const originSectionTitle = entry.isPayout ? "Dados do repasse" : config.contractOriginLabel
   const contactLabel = entry.payoutOnBehalfOf ? "Pago a" : entry.isPayout ? "Favorecido" : config.contactLabel
   const remaining = isSettled ? 0 : Math.max(0, entry.amount - entry.settledAmount)
-  // Allocation.amount is the favorecido's share of the whole contract — scale
-  // it down to this parcela's amount, same formula the settlements module
-  // uses to credit a favorecido on a partial recebimento (RN-05).
-  // Depois de conciliado, o repasse mostra o que de fato foi creditado ao
-  // favorecido — com juros e multa, menos desconto — calculado como o extrato
-  // dele calcula (payouts/service.ts#loadCredits): só liquidação de extrato
-  // credita (RN-01/RN-01a), e a cota é arredondada por recebimento.
-  const creditingSettlements = entry.settlements.filter((settlement) => settlement.origin === "STATEMENT")
-  const showsCredited = entry.contract !== undefined && creditingSettlements.length > 0
-  const installmentAllocations = entry.contract
-    ? entry.allocations.map((allocation) => ({
-        ...allocation,
-        amount: showsCredited
-          ? creditingSettlements.reduce(
-              (sum, settlement) =>
-                sum +
-                computeBeneficiaryShare(netSettledAmount(settlement), entry.contract!.totalAmount, allocation.amount),
-              0,
-            )
-          : computeBeneficiaryShare(entry.amount, entry.contract!.totalAmount, allocation.amount),
-      }))
-    : entry.allocations
+  const installmentAllocations = allocationsOfInstallment(entry)
+  const showsCredited = allocationsAreCredited(entry)
   const allocationTotal = installmentAllocations.reduce((sum, allocation) => sum + allocation.amount, 0)
   const settlementsTotal = entry.settlements.reduce((sum, settlement) => sum + netSettledAmount(settlement), 0)
 

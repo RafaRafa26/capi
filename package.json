@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && tsx src/db/migrate-if-production.ts && next build",
+    "build": "prisma generate && tsx src/db/migrate-if-production.ts && tsx --conditions=react-server src/db/seed-preview.ts && next build",
     "start": "next start",
     "lint": "eslint",
     "postinstall": "prisma generate",

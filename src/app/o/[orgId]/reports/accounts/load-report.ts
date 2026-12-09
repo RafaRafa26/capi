@@ -27,6 +27,7 @@ export async function loadAccountsReport(request: NextRequest): Promise<Accounts
     kind,
     params,
     organizationName: session.organizationName,
+    organizationDocument: session.organizationDocument || null,
     today: businessToday(),
   })
 }

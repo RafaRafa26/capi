@@ -5,6 +5,7 @@ import type { BankDetails } from "@/modules/contacts/types"
 import { computeBeneficiaryShare, netSettledAmount } from "@/modules/settlements/domain"
 import { BusinessError, NotFound } from "@/shared/errors"
 import { formatBRL } from "@/lib/format"
+import { assignPayoutPortions, type PortionPayout } from "./portions"
 import { installmentLabel, withRunningBalance } from "./statement"
 import type { GeneratePayoutInput } from "./schema"
 import type {
@@ -12,6 +13,7 @@ import type {
   BeneficiaryPosition,
   BeneficiaryStatement,
   BeneficiaryStatementLine,
+  EntryPayout,
   PayoutSummary,
 } from "./types"
 
@@ -208,37 +210,84 @@ export async function listPayoutCredits(organizationId: string, entryId: string)
     const credits = (creditsByBeneficiary.get(target.beneficiaryId) ?? []).sort(
       (a, b) => a.settledAt.getTime() - b.settledAt.getTime(),
     )
-    const byKey = new Map(credits.map((credit) => [credit.id, credit]))
-
-    // O que sobra de cada recebimento depois de todos os vínculos explícitos.
-    const free = new Map(credits.map((credit) => [credit.id, credit.amount]))
-    const portions = new Map<string, number>()
-    for (const payout of payouts) {
-      for (const item of payout.items) {
-        const key = creditKey(item.settlementId, item.allocationId)
-        if (!byKey.has(key)) continue
-        free.set(key, (free.get(key) ?? 0) - item.amount)
-        if (payout.id === target.id) portions.set(key, (portions.get(key) ?? 0) + item.amount)
-      }
-    }
-
-    for (const payout of payouts) {
-      let unlinked = payout.amount - payout.items.reduce((sum, item) => sum + item.amount, 0)
-      for (const credit of credits) {
-        if (unlinked <= 0) break
-        const available = Math.max(free.get(credit.id) ?? 0, 0)
-        if (available === 0) continue
-        const taken = Math.min(available, unlinked)
-        free.set(credit.id, available - taken)
-        unlinked -= taken
-        if (payout.id === target.id) portions.set(credit.id, (portions.get(credit.id) ?? 0) + taken)
-      }
-      if (payout.id === target.id) break
-    }
+    const portions = assignPayoutPortions(credits, payouts.map(toPortionPayout)).get(target.id) ?? new Map()
 
     return credits
       .filter((credit) => (portions.get(credit.id) ?? 0) > 0)
       .map((credit) => ({ ...credit, amount: portions.get(credit.id)! }))
+  })
+}
+
+function toPortionPayout(payout: { id: string; amount: number; items: { settlementId: string; allocationId: string; amount: number }[] }): PortionPayout {
+  return {
+    id: payout.id,
+    amount: payout.amount,
+    items: payout.items.map((item) => ({ creditId: creditKey(item.settlementId, item.allocationId), amount: item.amount })),
+  }
+}
+
+/**
+ * Os repasses de um favorecido, agrupados pela conta a receber cujo
+ * recebimento cada um consumiu — o detalhe do lançamento no portal do
+ * favorecido (RN-38). Mesma distribuição de listPayoutCredits: vínculos
+ * explícitos primeiro, o resto pelos recebimentos mais antigos. Um repasse
+ * que cobriu duas parcelas aparece nas duas, com a parte de cada uma.
+ */
+export async function listBeneficiaryPayoutsByEntry(
+  organizationId: string,
+  beneficiaryId: string,
+): Promise<Record<string, EntryPayout[]>> {
+  return withOrganization(organizationId, async (tx) => {
+    const [creditsByBeneficiary, payouts] = await Promise.all([
+      loadCredits(tx, beneficiaryId),
+      tx.payout.findMany({
+        where: { beneficiaryId },
+        include: {
+          items: true,
+          entry: {
+            include: {
+              contact: { select: { name: true } },
+              settlements: { orderBy: { settledAt: "desc" }, take: 1 },
+            },
+          },
+        },
+        orderBy: { createdAt: "asc" },
+      }),
+    ])
+    const credits = (creditsByBeneficiary.get(beneficiaryId) ?? []).sort(
+      (a, b) => a.settledAt.getTime() - b.settledAt.getTime(),
+    )
+    const byKey = new Map(credits.map((credit) => [credit.id, credit]))
+    const portions = assignPayoutPortions(credits, payouts.map(toPortionPayout))
+
+    const byEntry: Record<string, EntryPayout[]> = {}
+    for (const payout of payouts) {
+      const settled = Math.min(payout.entry.settledAmount ?? 0, payout.amount)
+      const realized = settled >= payout.amount
+      const lastSettlement = payout.entry.settlements[0]
+      const paidTo =
+        payout.entry.contactId && payout.entry.contactId !== beneficiaryId ? (payout.entry.contact?.name ?? "terceiro") : null
+
+      const amountByEntry = new Map<string, number>()
+      for (const [creditId, amount] of portions.get(payout.id) ?? []) {
+        const credit = byKey.get(creditId)
+        if (!credit) continue
+        amountByEntry.set(credit.entryId, (amountByEntry.get(credit.entryId) ?? 0) + amount)
+      }
+      for (const [entryId, amount] of amountByEntry) {
+        ;(byEntry[entryId] ??= []).push({
+          payoutId: payout.id,
+          amount,
+          payoutAmount: payout.amount,
+          status: realized ? "REALIZED" : "PENDING",
+          // Realizado: quando a saída foi conciliada. Pendente: a data prevista.
+          date: realized && lastSettlement ? fromDbDate(lastSettlement.settledAt) : fromDbDate(payout.entry.dueDate),
+          paidTo,
+          description: payout.entry.description,
+        })
+      }
+    }
+    return byEntry
   })
 }
 

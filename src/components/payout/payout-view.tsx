@@ -33,6 +33,8 @@ import { getPeriodRange, type PeriodRange } from "@/lib/accounts/filter"
 import { toParamDate } from "@/lib/accounts/params"
 import { formatBRL, formatDate } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { PortalLinkQuickAction } from "@/components/portal/portal-link-controls"
+import type { PortalLinkView, PortalPermissions } from "@/modules/portal/types"
 import type { AccountEntry } from "@/modules/accounts/types"
 import type { Contact } from "@/modules/contacts/types"
 import { sliceStatement } from "@/modules/payouts/statement"
@@ -40,7 +42,7 @@ import type { BeneficiaryCredit, BeneficiaryPosition, BeneficiaryStatement, Payo
 
 export type FiltroSaldo = "todos" | "com-saldo" | "sem-saldo"
 
-const colunas = "grid-cols-[1fr_160px_160px_160px_200px]"
+const colunas = "grid-cols-[1fr_160px_160px_160px_320px]"
 
 function CampoCopiavel({ label, value, className }: { label: string; value: string; className?: string }) {
   const [copiado, setCopiado] = React.useState(false)
@@ -601,11 +603,16 @@ function ExtratoSheet({
 export function PayoutView({
   summary,
   contacts: initialContacts,
+  portalLinks,
+  portalPermissions,
   initialFilter = "todos",
 }: {
   summary: PayoutSummary
   /** Para "Pagar a outro contato" no Gerar repasse. */
   contacts: Contact[]
+  /** Link ativo do portal do favorecido (RN-38), por favorecido — o atalho de copiar. */
+  portalLinks: Record<string, PortalLinkView>
+  portalPermissions: PortalPermissions
   /** Vem de `?saldo=` — o ponto de atenção da Visão geral abre direto em "Com saldo". */
   initialFilter?: FiltroSaldo
 }) {
@@ -722,7 +729,12 @@ export function PayoutView({
                 {beneficiario.pending > 0 ? formatBRL(beneficiario.pending) : "—"}
               </div>
               <div className="text-right text-sm font-medium">{formatBRL(beneficiario.realized)}</div>
-              <div className="flex justify-end gap-2">
+              <div className="flex flex-wrap justify-end gap-2">
+                <PortalLinkQuickAction
+                  contactId={beneficiario.beneficiaryId}
+                  link={portalLinks[beneficiario.beneficiaryId]}
+                  permissions={portalPermissions}
+                />
                 <Button variant="outline" size="sm" onClick={() => abrirExtrato(beneficiario)}>
                   Extrato
                 </Button>

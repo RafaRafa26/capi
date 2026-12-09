@@ -119,4 +119,33 @@ describe("buildAccountsReport", () => {
     expect(build([], "period=all").periodLabel).toBe("Todo o período")
     expect(build([], "period=month").periodLabel).toBe("01/10/2026 – 31/10/2026")
   })
+
+  it("sums the PDF panel: overdue and upcoming by what is still open, settled with interest", () => {
+    const report = build([
+      // Vencida, paga em parte: falta 4.000 e entrou 6.000.
+      entry({ dueDate: new Date(2026, 8, 20), amount: 10_000, settledAmount: 6_000, entryStatus: "PARTIAL" }),
+      // Vence hoje e depois.
+      entry({ dueDate: today, amount: 2_000 }),
+      entry({ dueDate: new Date(2026, 10, 1), amount: 3_000 }),
+      // Paga com juros.
+      entry({ amount: 5_000, settledAmount: 5_000, interest: 100, paidAt: new Date(2026, 8, 21), entryStatus: "SETTLED" }),
+    ])
+    expect(report.summary).toEqual({ overdue: 4_000, upcoming: 5_000, settled: 11_100, open: 9_000 })
+  })
+
+  it("carries the subject and leaves its own filter out of the filters line", () => {
+    const report = buildAccountsReport({
+      entries: [entry({ beneficiaryNames: ["Ana"] })],
+      kind: "rec",
+      params: new URLSearchParams("period=all&f_contact=Ana&f_marker=Cobrado"),
+      organizationName: "Capi Demo",
+      organizationDocument: "12345678000190",
+      subject: { label: "Favorecido", value: "Ana" },
+      hiddenFilters: ["contact"],
+      today,
+    })
+    expect(report.subject).toEqual({ label: "Favorecido", value: "Ana" })
+    expect(report.organizationDocument).toBe("12345678000190")
+    expect(report.filtersLabel).toBe("Marcador: Cobrado")
+  })
 })

@@ -5,6 +5,8 @@
 import {
   applyAccountsFilters,
   deriveStatus,
+  receivedTotal,
+  type FilterChipKey,
   type AccountStatus,
   type SortDirection,
   type SortField,
@@ -32,9 +34,24 @@ export interface ReportGroup {
   openTotal: number
 }
 
+/** Os números do painel do PDF (RN-36), sobre as contas filtradas. */
+export interface ReportSummary {
+  /** O que falta das vencidas. */
+  overdue: number
+  /** O que falta das que vencem hoje ou depois. */
+  upcoming: number
+  /** O que de fato entrou/saiu — com juros e multa, menos desconto — inclusive parciais. */
+  settled: number
+  /** overdue + upcoming: tudo que ainda falta. */
+  open: number
+}
+
 export interface AccountsReport {
   kind: LedgerKind
   organizationName: string
+  organizationDocument: string | null
+  /** De quem é o relatório, quando é de alguém: o favorecido, no portal. */
+  subject: { label: string; value: string } | null
   title: string
   periodLabel: string
   // "Marcador: Combinou Pagamento · Busca: "lucia"" — vazio sem filtro.
@@ -49,6 +66,7 @@ export interface AccountsReport {
   groups: ReportGroup[]
   // Cada lançamento conta uma vez, mesmo aparecendo em várias seções.
   totals: { count: number; amount: number; settled: number; open: number }
+  summary: ReportSummary
 }
 
 export function openAmount(entry: Pick<AccountEntry, "amount" | "settledAmount">): number {
@@ -67,12 +85,19 @@ export function buildAccountsReport({
   kind,
   params,
   organizationName,
+  organizationDocument = null,
+  subject = null,
+  hiddenFilters = [],
   today,
 }: {
   entries: AccountEntry[]
   kind: LedgerKind
   params: URLSearchParams
   organizationName: string
+  organizationDocument?: string | null
+  subject?: { label: string; value: string } | null
+  /** Filtros aplicados que não vão para a linha "Filtros" — o Favorecido fixo do portal, que já é o assunto. */
+  hiddenFilters?: FilterChipKey[]
   today: Date
 }): AccountsReport {
   const period = parsePeriodFromParams(params, today)
@@ -131,13 +156,25 @@ export function buildAccountsReport({
   if (status) filters.push(`Situação: ${statusLabel(status, kind)}`)
   for (const key of chipOrder) {
     const values = chips[key]
-    if (values?.length) filters.push(`${chipLabel[key]}: ${values.join(", ")}`)
+    if (values?.length && !hiddenFilters.includes(key)) filters.push(`${chipLabel[key]}: ${values.join(", ")}`)
   }
   if (search) filters.push(`Busca: "${search}"`)
+
+  const summary: ReportSummary = { overdue: 0, upcoming: 0, settled: 0, open: 0 }
+  for (const entry of filtered) {
+    const entryStatus = deriveStatus(entry, today)
+    if (entry.settledAmount > 0) summary.settled += receivedTotal(entry)
+    if (entryStatus === "PAID") continue
+    if (entryStatus === "OVERDUE") summary.overdue += openAmount(entry)
+    else summary.upcoming += openAmount(entry)
+  }
+  summary.open = summary.overdue + summary.upcoming
 
   return {
     kind,
     organizationName,
+    organizationDocument,
+    subject,
     title: kind === "pay" ? "Contas a pagar" : "Contas a receber",
     // Datas explícitas, não "Este mês": o arquivo é lido dias depois.
     periodLabel:
@@ -163,6 +200,7 @@ export function buildAccountsReport({
       settled: filtered.reduce((sum, entry) => sum + Math.min(entry.settledAmount, entry.amount), 0),
       open: filtered.reduce((sum, entry) => sum + openAmount(entry), 0),
     },
+    summary,
   }
 }
 

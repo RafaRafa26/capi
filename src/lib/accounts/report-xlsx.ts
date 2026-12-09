@@ -42,7 +42,11 @@ export async function buildAccountsReportXlsx(report: AccountsReport): Promise<B
 
   sheet.addRow([report.organizationName]).font = { size: 9, color: { argb: "FF4B5563" } }
   sheet.addRow([report.title]).font = { size: 14, bold: true }
-  sheet.addRow([[report.periodLabel, report.filtersLabel].filter(Boolean).join(" · ")])
+  sheet.addRow([
+    [report.subject && `${report.subject.label}: ${report.subject.value}`, report.periodLabel, report.filtersLabel]
+      .filter(Boolean)
+      .join(" · "),
+  ])
   sheet.addRow([`Gerado em ${report.generatedAt.toLocaleDateString("pt-BR")}`]).font = { color: { argb: "FF4B5563" } }
   sheet.addRow([])
 
