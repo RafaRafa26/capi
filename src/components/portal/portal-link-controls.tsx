@@ -182,7 +182,6 @@ export function PortalLinkCard({
       <div className="flex items-center justify-between gap-2">
         <div>
           <p className="text-sm font-medium">Portal do favorecido</p>
-          <p className="text-xs text-muted-foreground">Link fixo, sem login, só para visualizar as contas a receber dele.</p>
         </div>
         {link && variant === "card" && (
           <span

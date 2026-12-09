@@ -8,7 +8,6 @@ import { ContactSheet } from "@/components/contacts/contact-sheet"
 import { formatAccess, PortalLinkQuickAction } from "@/components/portal/portal-link-controls"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 import type { Contact, ContactType } from "@/modules/contacts/types"
 import type { PortalLinkView, PortalPermissions } from "@/modules/portal/types"
@@ -19,13 +18,6 @@ import type { PortalLinkView, PortalPermissions } from "@/modules/portal/types"
 // conteúdo para favorecidos (RN-38).
 
 type TypeFilter = ContactType | "ALL"
-type PortalFilter = "ALL" | "ACTIVE" | "NONE"
-
-const portalFilterLabel: Record<PortalFilter, string> = {
-  ALL: "Portal: todos",
-  ACTIVE: "Portal ativo",
-  NONE: "Favorecidos sem link",
-}
 
 const TYPE_ORDER: ContactType[] = ["CLIENT", "BENEFICIARY", "SUPPLIER", "EMPLOYEE", "PARTNER"]
 
@@ -88,7 +80,6 @@ export function ContactsView({
 }) {
   const [search, setSearch] = React.useState("")
   const [typeFilter, setTypeFilter] = React.useState<TypeFilter>("ALL")
-  const [portalFilter, setPortalFilter] = React.useState<PortalFilter>("ALL")
   // O contato aberto no painel: um id, "new" para cadastrar, ou nada.
   const [openId, setOpenId] = React.useState<string | null>(null)
   const [sheetOpen, setSheetOpen] = React.useState(false)
@@ -99,19 +90,13 @@ export function ContactsView({
     return byType
   }, [contacts])
   const typeTabs = TYPE_ORDER.filter((type) => (counts.get(type) ?? 0) > 0 || type === typeFilter)
-  const hasBeneficiaries = (counts.get("BENEFICIARY") ?? 0) > 0
 
   const visible = React.useMemo(
     () =>
-      contacts.filter((contact) => {
-        const hasLink = contact.id in portalLinks
-        const matchesPortal =
-          portalFilter === "ALL" ||
-          (portalFilter === "ACTIVE" && hasLink) ||
-          (portalFilter === "NONE" && contact.contactType === "BENEFICIARY" && !hasLink)
-        return (typeFilter === "ALL" || contact.contactType === typeFilter) && matchesPortal && matches(contact, search)
-      }),
-    [contacts, search, typeFilter, portalFilter, portalLinks],
+      contacts.filter(
+        (contact) => (typeFilter === "ALL" || contact.contactType === typeFilter) && matches(contact, search),
+      ),
+    [contacts, search, typeFilter],
   )
 
   // Derivado da lista (não guardado), para o painel mostrar a versão revalidada.
@@ -146,20 +131,6 @@ export function ContactsView({
             onChange={(event) => setSearch(event.target.value)}
           />
         </div>
-        {hasBeneficiaries && (
-          <Select value={portalFilter} onValueChange={(value) => value && setPortalFilter(value as PortalFilter)}>
-            <SelectTrigger className="h-8.5 w-52">
-              <SelectValue>{(value: PortalFilter) => portalFilterLabel[value]}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.keys(portalFilterLabel) as PortalFilter[]).map((value) => (
-                <SelectItem key={value} value={value}>
-                  {portalFilterLabel[value]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
         <Button className="h-8.5 sm:ml-auto" onClick={() => open("new")}>
           <PlusIcon />
           Novo contato
@@ -213,7 +184,6 @@ export function ContactsView({
                 <tr className="h-10 border-b text-left text-xs text-muted-foreground">
                   <th className="px-3 font-medium">Nome</th>
                   <th className="w-28 px-3 font-medium">Tipo</th>
-                  <th className="w-44 px-3 font-medium">Documento</th>
                   <th className="w-60 px-3 font-medium">Telefone e e-mail</th>
                   <th className="w-36 px-3 font-medium">Portal</th>
                   <th className="w-34 px-3">
@@ -249,9 +219,6 @@ export function ContactsView({
                     </td>
                     <td className="px-3 py-2.5">
                       <TypeBadge type={contact.contactType} />
-                    </td>
-                    <td className="px-3 py-2.5 tabular-nums">
-                      {contact.document ?? <span className="text-xs text-muted-foreground">pendente</span>}
                     </td>
                     <td className="px-3 py-2.5">
                       {contact.phone || contact.email ? (
@@ -301,7 +268,7 @@ export function ContactsView({
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold">{contact.name}</p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {[contact.document ?? "Documento pendente", contact.phone].filter(Boolean).join(" · ")}
+                      {[contact.phone, location(contact)].filter(Boolean).join(" · ") || personTypeLabel[contact.personType]}
                     </p>
                   </div>
                   <TypeBadge type={contact.contactType} />
