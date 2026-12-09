@@ -7,7 +7,6 @@ import {
   ArrowUpDownIcon,
   ArrowUpIcon,
   DownloadIcon,
-  EyeIcon,
   FileSpreadsheetIcon,
   FileTextIcon,
   FilterIcon,
@@ -19,6 +18,7 @@ import {
 import { FilterChip } from "@/components/accounts/filter-chip"
 import { PeriodFilter } from "@/components/accounts/period-filter"
 import { PortalEntrySheet } from "@/components/portal/portal-entry-sheet"
+import { PortalMobile } from "@/components/portal/portal-mobile"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
@@ -208,6 +208,36 @@ export function PortalView({ data }: { data: PortalData }) {
     [data.entries, period, search, chips, status, sortField, sortDirection, today],
   )
 
+  // O celular separa Em aberto / Recebidas / Todas no próprio seletor: aqui só
+  // período, busca e filtros da gaveta, sempre por vencimento.
+  const mobileEntries = React.useMemo(
+    () =>
+      applyAccountsFilters(data.entries, {
+        period,
+        search,
+        chips,
+        status: null,
+        sort: { field: "dueDate", direction: "asc" },
+        today,
+      }).entries,
+    [data.entries, period, search, chips, today],
+  )
+
+  function toggleChipValue(key: FilterChipKey, value: string) {
+    const current = chips[key] ?? []
+    const next = current.includes(value) ? current.filter((item) => item !== value) : [...current, value]
+    const updated = { ...chips }
+    if (next.length > 0) updated[key] = next
+    else delete updated[key]
+    setChips(updated)
+  }
+
+  function clearMobileFilters() {
+    const patch: Record<string, string | null> = { period: "all", from: null, to: null }
+    for (const key of PORTAL_CHIP_KEYS) patch[`f_${key}`] = null
+    updateParams(patch)
+  }
+
   const pages = totalPages(filtered.length, PAGE_SIZE)
   const currentPage = Math.max(1, Math.min(page, pages))
   const pageEntries = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
@@ -239,316 +269,299 @@ export function PortalView({ data }: { data: PortalData }) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-290 flex-col gap-5 px-4 pt-6 pb-10 sm:px-6">
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-5">
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-muted-foreground">{data.organizationName}</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight">Contas a receber</h1>
-          <p className="text-sm text-muted-foreground">{data.beneficiaryName}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-secondary px-3 text-xs font-medium text-secondary-foreground">
-            <EyeIcon className="size-3.5" />
-            Somente visualização
-          </span>
+    <>
+      {/* Computador: a tela de Contas a receber da empresa. */}
+      <div className="mx-auto hidden w-full max-w-290 flex-col gap-5 px-6 pt-6 pb-10 md:flex">
+        <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-5">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-muted-foreground">{data.organizationName}</p>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight">Contas a receber</h1>
+            <p className="text-sm text-muted-foreground">{data.beneficiaryName}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button className="h-8.5" />}>
+                <DownloadIcon />
+                Exportar
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {/* Plain <a>: são arquivos de um route handler, não páginas. */}
+                <DropdownMenuItem render={<a href={exportHref("pdf")} target="_blank" rel="noopener" />}>
+                  <FileTextIcon />
+                  PDF
+                </DropdownMenuItem>
+                <DropdownMenuItem render={<a href={exportHref("xlsx")} download />}>
+                  <FileSpreadsheetIcon />
+                  Excel (.xlsx)
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </header>
+
+        <div className="flex flex-wrap items-end gap-2.5">
+          <PeriodFilter
+            value={period}
+            onChange={(range: PeriodRange) => updateParams(periodToParams(range, today))}
+            today={today}
+          />
+          <div className="relative w-full sm:w-65">
+            <SearchIcon className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Buscar por cliente ou descrição..."
+              className="h-8.5 pl-8"
+              value={search}
+              onChange={(event) => updateParams({ q: event.target.value || null })}
+            />
+          </div>
           <DropdownMenu>
-            <DropdownMenuTrigger render={<Button className="h-8.5" />}>
-              <DownloadIcon />
-              Exportar
+            <DropdownMenuTrigger render={<Button variant="outline" className="h-8.5" />}>
+              <FilterIcon />
+              Mais filtros
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {/* Plain <a>: são arquivos de um route handler, não páginas. */}
-              <DropdownMenuItem render={<a href={exportHref("pdf")} target="_blank" rel="noopener" />}>
-                <FileTextIcon />
-                PDF
-              </DropdownMenuItem>
-              <DropdownMenuItem render={<a href={exportHref("xlsx")} download />}>
-                <FileSpreadsheetIcon />
-                Excel (.xlsx)
-              </DropdownMenuItem>
+            <DropdownMenuContent>
+              {PORTAL_CHIP_KEYS.map((key) => (
+                <DropdownMenuItem key={key} onClick={() => addChip(key)}>
+                  {chipLabel[key]}
+                  {(chips[key]?.length ?? 0) > 0 && <span className="ml-auto text-xs">✓</span>}
+                </DropdownMenuItem>
+              ))}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-      </header>
 
-      <div className="flex flex-wrap items-end gap-2.5">
-        <PeriodFilter
-          value={period}
-          onChange={(range: PeriodRange) => updateParams(periodToParams(range, today))}
-          today={today}
-        />
-        <div className="relative w-full sm:w-65">
-          <SearchIcon className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Buscar por cliente ou descrição..."
-            className="h-8.5 pl-8"
-            value={search}
-            onChange={(event) => updateParams({ q: event.target.value || null })}
-          />
-        </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" className="h-8.5" />}>
-            <FilterIcon />
-            Mais filtros
-          </DropdownMenuTrigger>
-          <DropdownMenuContent>
-            {PORTAL_CHIP_KEYS.map((key) => (
-              <DropdownMenuItem key={key} onClick={() => addChip(key)}>
-                {chipLabel[key]}
-                {(chips[key]?.length ?? 0) > 0 && <span className="ml-auto text-xs">✓</span>}
-              </DropdownMenuItem>
+        {activeChipKeys.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {activeChipKeys.map((key) => (
+              <FilterChip
+                key={key}
+                label={chipLabel[key]}
+                options={chipOptions[key as keyof typeof chipOptions]}
+                selected={chips[key] ?? []}
+                open={openChipKey === key}
+                onOpenChange={(open) => setOpenChipKey(open ? key : null)}
+                onApply={(values) => applyChipValues(key, values)}
+                onRemove={() => removeChip(key)}
+                allowSelectAll={key === "client"}
+              />
             ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-
-      {activeChipKeys.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          {activeChipKeys.map((key) => (
-            <FilterChip
-              key={key}
-              label={chipLabel[key]}
-              options={chipOptions[key as keyof typeof chipOptions]}
-              selected={chips[key] ?? []}
-              open={openChipKey === key}
-              onOpenChange={(open) => setOpenChipKey(open ? key : null)}
-              onApply={(values) => applyChipValues(key, values)}
-              onRemove={() => removeChip(key)}
-              allowSelectAll={key === "client"}
-            />
-          ))}
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
-          >
-            <Trash2Icon className="size-3.5" />
-            Limpar filtros
-          </button>
-        </div>
-      )}
-
-      <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 sm:flex sm:flex-wrap">
-        {summaryCells.map((cell) => {
-          const isTotal = cell.key === "total"
-          const isActive = isTotal ? status === null : status === summaryStatus[cell.key as Exclude<SummaryKey, "total">]
-          const cellData = summary[cell.key]
-          return (
             <button
-              key={cell.key}
               type="button"
-              onClick={() =>
-                updateParams({
-                  card: isTotal || isActive ? null : summaryStatus[cell.key as Exclude<SummaryKey, "total">],
-                })
-              }
-              className={cn(
-                "flex flex-col gap-1 rounded-lg px-3 py-2 text-left transition-all sm:min-w-37.5 sm:flex-1",
-                isTotal && "col-span-2",
-                isActive ? "bg-card shadow-sm ring-1 ring-border" : "hover:bg-card/50",
-              )}
+              onClick={clearFilters}
+              className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
             >
-              <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span className="flex items-center gap-1.5">
-                  <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: cell.dot }} />
-                  {cell.label}
-                </span>
-                <span>{cellData.count}</span>
-              </span>
-              <span className={cn("text-base font-semibold sm:text-lg", cell.value)}>{formatBRL(cellData.total)}</span>
+              <Trash2Icon className="size-3.5" />
+              Limpar filtros
             </button>
-          )
-        })}
-      </div>
+          </div>
+        )}
 
-      <div className="flex flex-col gap-2">
-        <p className="text-[12.5px] text-muted-foreground">{filtered.length} lançamentos</p>
-
-        {/* Desktop: a tabela da tela interna. */}
-        <div className="hidden rounded-xl border md:block">
-          <table className="w-full table-fixed border-collapse text-sm">
-            <thead>
-              <tr className="h-10 border-b text-xs text-muted-foreground">
-                <th className="w-26 px-3 text-left font-medium">
-                  <button
-                    type="button"
-                    onClick={() => toggleSort("dueDate")}
-                    className={cn("flex items-center gap-1", sortField === "dueDate" && "font-semibold text-foreground")}
-                  >
-                    Vencimento
-                    {sortIcon("dueDate")}
-                  </button>
-                </th>
-                <th className="w-26 px-3 text-left font-medium">Recebimento</th>
-                <th className="px-3 text-left font-medium">
-                  <button
-                    type="button"
-                    onClick={() => toggleSort("description")}
-                    className={cn("flex items-center gap-1", sortField === "description" && "font-semibold text-foreground")}
-                  >
-                    Resumo do lançamento
-                    {sortIcon("description")}
-                  </button>
-                </th>
-                <th className="w-29 px-3 text-right font-medium">
-                  <button
-                    type="button"
-                    onClick={() => toggleSort("amount")}
-                    className={cn("ml-auto flex items-center gap-1", sortField === "amount" && "font-semibold text-foreground")}
-                  >
-                    Total
-                    {sortIcon("amount")}
-                  </button>
-                </th>
-                <th className="w-29 px-3 text-right font-medium">A receber</th>
-                <th className="w-28 px-3 text-left font-medium">Situação</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pageEntries.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-16 text-center text-sm text-muted-foreground">
-                    Nenhum lançamento neste filtro.
-                  </td>
-                </tr>
-              ) : (
-                pageEntries.map((entry) => {
-                  const entryStatus = deriveStatus(entry, today)
-                  const repasse = repasseLabel(entry)
-                  return (
-                    <tr
-                      key={entry.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => setDetailEntryId(entry.id)}
-                      onKeyDown={(event) => openOnKey(event, entry.id)}
-                      className="cursor-pointer border-b text-[13px] last:border-b-0 hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
-                    >
-                      <td className="px-3 py-3 align-top tabular-nums">{formatDate(entry.dueDate)}</td>
-                      <td className="px-3 py-3 align-top tabular-nums text-muted-foreground">
-                        {entry.paidAt ? formatDate(entry.paidAt) : "—"}
-                      </td>
-                      <td className="px-3 py-3">
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          {entry.contract?.modality === "RECURRING" && (
-                            <RepeatIcon className="size-3.5 shrink-0 text-muted-foreground" aria-label="Recorrente" />
-                          )}
-                          <p className="truncate font-medium">{entryTitle(entry)}</p>
-                        </div>
-                        <p className="mt-1 truncate text-xs text-muted-foreground">
-                          {entry.contactName}
-                          {repasse && ` · Repasse: ${repasse}`}
-                        </p>
-                        <FollowUp entry={entry} />
-                      </td>
-                      <td className="px-3 py-3 text-right align-top tabular-nums">{formatBRL(adjustedTotal(entry))}</td>
-                      <td className="px-3 py-3 text-right align-top font-semibold tabular-nums">
-                        {formatBRL(openAmount(entry))}
-                      </td>
-                      <td className="px-3 py-3 align-top">
-                        <StatusBadge status={entryStatus} />
-                      </td>
-                    </tr>
-                  )
-                })
-              )}
-            </tbody>
-          </table>
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 sm:flex sm:flex-wrap">
+          {summaryCells.map((cell) => {
+            const isTotal = cell.key === "total"
+            const isActive = isTotal ? status === null : status === summaryStatus[cell.key as Exclude<SummaryKey, "total">]
+            const cellData = summary[cell.key]
+            return (
+              <button
+                key={cell.key}
+                type="button"
+                onClick={() =>
+                  updateParams({
+                    card: isTotal || isActive ? null : summaryStatus[cell.key as Exclude<SummaryKey, "total">],
+                  })
+                }
+                className={cn(
+                  "flex flex-col gap-1 rounded-lg px-3 py-2 text-left transition-all sm:min-w-37.5 sm:flex-1",
+                  isTotal && "col-span-2",
+                  isActive ? "bg-card shadow-sm ring-1 ring-border" : "hover:bg-card/50",
+                )}
+              >
+                <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <span className="flex items-center gap-1.5">
+                    <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: cell.dot }} />
+                    {cell.label}
+                  </span>
+                  <span>{cellData.count}</span>
+                </span>
+                <span className={cn("text-base font-semibold sm:text-lg", cell.value)}>{formatBRL(cellData.total)}</span>
+              </button>
+            )
+          })}
         </div>
 
-        {/* Celular: o link chega pelo WhatsApp — cada lançamento vira um cartão. */}
-        <div className="flex flex-col gap-2 md:hidden">
-          {pageEntries.length === 0 ? (
-            <p className="rounded-xl border py-12 text-center text-sm text-muted-foreground">
-              Nenhum lançamento neste filtro.
-            </p>
-          ) : (
-            pageEntries.map((entry) => {
-              const entryStatus = deriveStatus(entry, today)
-              return (
-                <div
-                  key={entry.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setDetailEntryId(entry.id)}
-                  onKeyDown={(event) => openOnKey(event, entry.id)}
-                  className="flex flex-col gap-1 rounded-xl border p-3 text-[13px] hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+        <div className="flex flex-col gap-2">
+          <p className="text-[12.5px] text-muted-foreground">{filtered.length} lançamentos</p>
+
+          <div className="rounded-xl border">
+            <table className="w-full table-fixed border-collapse text-sm">
+              <thead>
+                <tr className="h-10 border-b text-xs text-muted-foreground">
+                  <th className="w-26 px-3 text-left font-medium">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("dueDate")}
+                      className={cn("flex items-center gap-1", sortField === "dueDate" && "font-semibold text-foreground")}
+                    >
+                      Vencimento
+                      {sortIcon("dueDate")}
+                    </button>
+                  </th>
+                  <th className="w-26 px-3 text-left font-medium">Recebimento</th>
+                  <th className="px-3 text-left font-medium">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("description")}
+                      className={cn("flex items-center gap-1", sortField === "description" && "font-semibold text-foreground")}
+                    >
+                      Resumo do lançamento
+                      {sortIcon("description")}
+                    </button>
+                  </th>
+                  <th className="w-29 px-3 text-right font-medium">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("amount")}
+                      className={cn("ml-auto flex items-center gap-1", sortField === "amount" && "font-semibold text-foreground")}
+                    >
+                      Total
+                      {sortIcon("amount")}
+                    </button>
+                  </th>
+                  <th className="w-29 px-3 text-right font-medium">A receber</th>
+                  <th className="w-28 px-3 text-left font-medium">Situação</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pageEntries.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-16 text-center text-sm text-muted-foreground">
+                      Nenhum lançamento neste filtro.
+                    </td>
+                  </tr>
+                ) : (
+                  pageEntries.map((entry) => {
+                    const entryStatus = deriveStatus(entry, today)
+                    const repasse = repasseLabel(entry)
+                    return (
+                      <tr
+                        key={entry.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setDetailEntryId(entry.id)}
+                        onKeyDown={(event) => openOnKey(event, entry.id)}
+                        className="cursor-pointer border-b text-[13px] last:border-b-0 hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+                      >
+                        <td className="px-3 py-3 align-top tabular-nums">{formatDate(entry.dueDate)}</td>
+                        <td className="px-3 py-3 align-top tabular-nums text-muted-foreground">
+                          {entry.paidAt ? formatDate(entry.paidAt) : "—"}
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            {entry.contract?.modality === "RECURRING" && (
+                              <RepeatIcon className="size-3.5 shrink-0 text-muted-foreground" aria-label="Recorrente" />
+                            )}
+                            <p className="truncate font-medium">{entryTitle(entry)}</p>
+                          </div>
+                          <p className="mt-1 truncate text-xs text-muted-foreground">
+                            {entry.contactName}
+                            {repasse && ` · Repasse: ${repasse}`}
+                          </p>
+                          <FollowUp entry={entry} />
+                        </td>
+                        <td className="px-3 py-3 text-right align-top tabular-nums">{formatBRL(adjustedTotal(entry))}</td>
+                        <td className="px-3 py-3 text-right align-top font-semibold tabular-nums">
+                          {formatBRL(openAmount(entry))}
+                        </td>
+                        <td className="px-3 py-3 align-top">
+                          <StatusBadge status={entryStatus} />
+                        </td>
+                      </tr>
+                    )
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
+
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted p-3.5">
+            <div>
+              <p className="text-sm font-semibold">Totais do período</p>
+              <p className="text-xs text-muted-foreground">
+                {period.from && period.to ? `${formatDate(period.from)} – ${formatDate(period.to)}` : "Todo o período"}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
+              <div className="text-right">
+                <p className="text-xs text-muted-foreground">Total</p>
+                <p className="font-semibold">{formatBRL(summary.total.total)}</p>
+              </div>
+              <div className="text-right">
+                <p className="text-xs text-muted-foreground">Recebidos</p>
+                <p className="font-semibold">{formatBRL(summary.paid.total)}</p>
+              </div>
+              <div className="text-right">
+                <p className="text-xs text-muted-foreground">Em aberto</p>
+                <p className="font-semibold">
+                  {formatBRL(summary.overdue.total + summary.dueToday.total + summary.upcoming.total)}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {pages > 1 && (
+            <div className="flex flex-col items-center gap-1">
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={currentPage <= 1}
+                  onClick={() => updateParams({ page: String(currentPage - 1) }, { resetPage: false })}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="tabular-nums text-muted-foreground">{formatDate(entry.dueDate)}</span>
-                    <StatusBadge status={entryStatus} />
-                  </div>
-                  <p className="font-semibold">{entry.contactName}</p>
-                  <p className="text-xs text-muted-foreground">{entryTitle(entry)}</p>
-                  <FollowUp entry={entry} />
-                  <div className="mt-1 flex items-baseline justify-between gap-2">
-                    <span className="text-xs text-muted-foreground">Total {formatBRL(adjustedTotal(entry))}</span>
-                    <span className="text-xs text-muted-foreground">
-                      A receber <span className="text-sm font-semibold text-foreground">{formatBRL(openAmount(entry))}</span>
-                    </span>
-                  </div>
-                </div>
-              )
-            })
+                  ‹ Anterior
+                </Button>
+                <span className="text-sm text-muted-foreground">
+                  Página {currentPage} de {pages}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={currentPage >= pages}
+                  onClick={() => updateParams({ page: String(currentPage + 1) }, { resetPage: false })}
+                >
+                  Próxima ›
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Mostrando {pageStart} – {pageEnd} de {filtered.length} lançamentos
+              </p>
+            </div>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted p-3.5">
-          <div>
-            <p className="text-sm font-semibold">Totais do período</p>
-            <p className="text-xs text-muted-foreground">
-              {period.from && period.to ? `${formatDate(period.from)} – ${formatDate(period.to)}` : "Todo o período"}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
-            <div className="text-right">
-              <p className="text-xs text-muted-foreground">Total</p>
-              <p className="font-semibold">{formatBRL(summary.total.total)}</p>
-            </div>
-            <div className="text-right">
-              <p className="text-xs text-muted-foreground">Recebidos</p>
-              <p className="font-semibold">{formatBRL(summary.paid.total)}</p>
-            </div>
-            <div className="text-right">
-              <p className="text-xs text-muted-foreground">Em aberto</p>
-              <p className="font-semibold">
-                {formatBRL(summary.overdue.total + summary.dueToday.total + summary.upcoming.total)}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {pages > 1 && (
-          <div className="flex flex-col items-center gap-1">
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={currentPage <= 1}
-                onClick={() => updateParams({ page: String(currentPage - 1) }, { resetPage: false })}
-              >
-                ‹ Anterior
-              </Button>
-              <span className="text-sm text-muted-foreground">
-                Página {currentPage} de {pages}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={currentPage >= pages}
-                onClick={() => updateParams({ page: String(currentPage + 1) }, { resetPage: false })}
-              >
-                Próxima ›
-              </Button>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Mostrando {pageStart} – {pageEnd} de {filtered.length} lançamentos
-            </p>
-          </div>
-        )}
+        <footer className="pt-4 text-center text-xs text-muted-foreground">{data.organizationName} · via Capi</footer>
       </div>
 
-      <footer className="pt-4 text-center text-xs text-muted-foreground">{data.organizationName} · via Capi</footer>
+      {/* Celular: resumo, Em aberto / Recebidas / Todas e a lista por mês (portal-mobile.tsx). */}
+      <div className="md:hidden">
+        <PortalMobile
+          organizationName={data.organizationName}
+          beneficiaryName={data.beneficiaryName}
+          entries={mobileEntries}
+          today={today}
+          search={search}
+          onSearch={(value) => updateParams({ q: value || null })}
+          period={period}
+          onPeriodChange={(range) => updateParams(periodToParams(range, today))}
+          chips={chips}
+          chipKeys={PORTAL_CHIP_KEYS}
+          chipOptions={chipOptions}
+          onToggleChip={toggleChipValue}
+          onClearFilters={clearMobileFilters}
+          exportHref={exportHref}
+          onOpen={setDetailEntryId}
+        />
+      </div>
 
       <PortalEntrySheet
         entry={detailEntry}
@@ -558,6 +571,6 @@ export function PortalView({ data }: { data: PortalData }) {
         open={detailEntry !== null}
         onOpenChange={(open) => !open && setDetailEntryId(null)}
       />
-    </div>
+    </>
   )
 }
