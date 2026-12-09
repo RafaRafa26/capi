@@ -75,7 +75,7 @@ export function PortalEntrySheet({
   entry: entryProp,
   entries,
   payouts,
-  beneficiaryId,
+  beneficiaryName,
   open,
   onOpenChange,
 }: {
@@ -83,7 +83,8 @@ export function PortalEntrySheet({
   /** Todas as contas do portal — para a posição do contrato. */
   entries: AccountEntry[]
   payouts: EntryPayout[]
-  beneficiaryId: string
+  /** O favorecido do link — nomeado nas linhas, nunca "você". */
+  beneficiaryName: string
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -190,42 +191,36 @@ export function PortalEntrySheet({
           </Section>
 
           {allocations.length > 0 && (
-            <Section title={credited ? "Destinação (creditado)" : "Destinação (previsto)"}>
+            <Section title="Repasse">
+              <p className="text-xs text-muted-foreground">
+                {credited ? "Valores creditados a cada favorecido." : "Valores previstos para cada favorecido."}
+              </p>
               <div>
-                {allocations.map((allocation) => {
-                  const isYou = allocation.beneficiaryId === beneficiaryId
-                  return (
-                    <Line
-                      key={allocation.beneficiaryId}
-                      title={
-                        <span className="flex items-center gap-1.5">
-                          {allocation.beneficiaryName}
-                          {isYou && (
-                            <span className="rounded-full bg-secondary px-1.5 text-[11px] font-medium text-secondary-foreground">
-                              você
-                            </span>
-                          )}
-                        </span>
-                      }
-                      detail={allocation.percentage !== null ? `${allocation.percentage}% do recebido` : "Valor fixo"}
-                      value={<span className="font-semibold tabular-nums">{formatBRL(allocation.amount)}</span>}
-                    />
-                  )
-                })}
+                {allocations.map((allocation) => (
+                  <Line
+                    key={allocation.beneficiaryId}
+                    title={
+                      allocation.percentage !== null
+                        ? `${allocation.beneficiaryName} · ${allocation.percentage}%`
+                        : allocation.beneficiaryName
+                    }
+                    value={<span className="font-semibold tabular-nums">{formatBRL(allocation.amount)}</span>}
+                  />
+                ))}
               </div>
             </Section>
           )}
 
-          <Section title="Seus repasses deste lançamento">
+          <Section title="Repasses deste lançamento">
             {entryPayouts.length > 0 ? (
               <div>
                 {entryPayouts.map((payout) => (
                   <Line
                     key={payout.payoutId}
-                    title={payout.paidTo ? `Pago a ${payout.paidTo}` : "Repasse para você"}
+                    title={payout.paidTo ? `Pago a ${payout.paidTo}` : `Repasse para ${beneficiaryName}`}
                     detail={[
                       `${payout.status === "REALIZED" ? "Pago em" : "Previsto para"} ${formatDate(payout.date)}`,
-                      payout.paidTo && "a seu pedido, descontado do repasse",
+                      payout.paidTo && `a pedido de ${beneficiaryName}, descontado do repasse`,
                       payout.payoutAmount > payout.amount && `parte de um repasse de ${formatBRL(payout.payoutAmount)}`,
                     ]
                       .filter(Boolean)

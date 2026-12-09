@@ -82,14 +82,13 @@ function entryTitle(entry: AccountEntry): string {
   return entry.installment ? `${entry.installment} - ${entry.description}` : entry.description
 }
 
-/** "você 60%, Carlos Antunes 40%" — só quando a venda é dividida. */
-function destinationLabel(entry: AccountEntry, beneficiaryId: string): string | null {
+/** "Antônio Ribeiro 60%, Carlos Antunes 40%" — só quando a venda é dividida. */
+function repasseLabel(entry: AccountEntry): string | null {
   if (entry.allocations.length < 2) return null
   return entry.allocations
-    .map((allocation) => {
-      const name = allocation.beneficiaryId === beneficiaryId ? "você" : allocation.beneficiaryName
-      return allocation.percentage !== null ? `${name} ${allocation.percentage}%` : name
-    })
+    .map((allocation) =>
+      allocation.percentage !== null ? `${allocation.beneficiaryName} ${allocation.percentage}%` : allocation.beneficiaryName,
+    )
     .join(", ")
 }
 
@@ -415,7 +414,7 @@ export function PortalView({ data }: { data: PortalData }) {
               ) : (
                 pageEntries.map((entry) => {
                   const entryStatus = deriveStatus(entry, today)
-                  const destination = destinationLabel(entry, data.beneficiaryId)
+                  const repasse = repasseLabel(entry)
                   return (
                     <tr
                       key={entry.id}
@@ -438,7 +437,7 @@ export function PortalView({ data }: { data: PortalData }) {
                         </div>
                         <p className="mt-1 truncate text-xs text-muted-foreground">
                           {entry.contactName}
-                          {destination && ` · Destinação: ${destination}`}
+                          {repasse && ` · Repasse: ${repasse}`}
                         </p>
                         <FollowUp entry={entry} />
                       </td>
@@ -555,7 +554,7 @@ export function PortalView({ data }: { data: PortalData }) {
         entry={detailEntry}
         entries={data.entries}
         payouts={detailEntry ? (data.payoutsByEntry[detailEntry.id] ?? []) : []}
-        beneficiaryId={data.beneficiaryId}
+        beneficiaryName={data.beneficiaryName}
         open={detailEntry !== null}
         onOpenChange={(open) => !open && setDetailEntryId(null)}
       />
