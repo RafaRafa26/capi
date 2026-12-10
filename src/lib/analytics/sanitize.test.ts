@@ -16,6 +16,11 @@ describe("analytics URL sanitizing", () => {
     expect(sanitizeUrl("/invite/s3cr3t?x=1")).toBe("/invite/:token")
   })
 
+  it("hides the favorecido portal token, on the page and on its exports", () => {
+    expect(sanitizeUrl("https://app.capi.com/f/s3cr3t?period=all")).toBe("https://app.capi.com/f/:token")
+    expect(sanitizeUrl("/f/s3cr3t/pdf?period=all")).toBe("/f/:token/pdf")
+  })
+
   it("leaves other paths and non-URL markers alone", () => {
     expect(sanitizeUrl("https://app.capi.com/o/abc/dashboard")).toBe("https://app.capi.com/o/abc/dashboard")
     expect(sanitizeUrl("$direct")).toBe("$direct")

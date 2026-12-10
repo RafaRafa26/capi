@@ -401,7 +401,10 @@ export const registerReadTools: ToolRegistrar = (server, context, { tool }) => {
       inputSchema: {
         empresa_id: empresaId,
         busca: z.string().optional().describe("Parte do nome, razão social ou documento."),
-        tipo: z.enum(["CLIENT", "SUPPLIER", "BENEFICIARY", "EMPLOYEE", "PARTNER"]).optional(),
+        tipo: z
+          .enum(["CLIENT", "SUPPLIER", "BENEFICIARY", "EMPLOYEE", "PARTNER"])
+          .optional()
+          .describe("Só contatos com esse papel — um contato pode ter vários (ex.: cliente e favorecido)."),
         limite: z.number().int().min(1).max(500).default(100),
       },
       annotations: READ_ONLY,
@@ -411,7 +414,7 @@ export const registerReadTools: ToolRegistrar = (server, context, { tool }) => {
       const digits = busca?.replace(/\D/g, "")
       const contacts = (await listContacts(organization.id)).filter(
         (contact) =>
-          (!tipo || contact.contactType === tipo) &&
+          (!tipo || contact.contactTypes.includes(tipo)) &&
           (!busca ||
             matchesText(contact.name, busca) ||
             matchesText(contact.legalName, busca) ||
@@ -425,7 +428,7 @@ export const registerReadTools: ToolRegistrar = (server, context, { tool }) => {
           nome: contact.name,
           razao_social: contact.legalName,
           documento: contact.document,
-          tipo: contact.contactType,
+          tipos: contact.contactTypes,
           pessoa: contact.personType === "COMPANY" ? "juridica" : "fisica",
           email: contact.email,
           telefone: contact.phone,

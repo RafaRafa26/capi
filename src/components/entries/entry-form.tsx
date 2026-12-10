@@ -260,9 +260,9 @@ export function EntryForm({
   const effectiveDraft: EntryDraft = { ...draft, bankAccountId: draft.bankAccountId || soleAccountId }
 
   const contactOptions: SearchableSelectOption[] = contacts
-    .filter((contact) => !isSale || contact.contactType === "CLIENT")
+    .filter((contact) => !isSale || contact.contactTypes.includes("CLIENT"))
     .map((contact) => ({ value: contact.id, label: contact.name }))
-  const beneficiaries = contacts.filter((contact) => contact.contactType === "BENEFICIARY")
+  const beneficiaries = contacts.filter((contact) => contact.contactTypes.includes("BENEFICIARY"))
   const categoryGroups = buildCategoryGroups(
     categories.filter((category) => category.type === (isSale ? "INCOME" : "EXPENSE")),
   )

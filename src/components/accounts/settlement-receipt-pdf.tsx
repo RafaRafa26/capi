@@ -3,55 +3,50 @@
 // favorecido. O valor é o efetivamente movimentado (com juros e multa, menos
 // desconto); o vínculo com o extrato bancário não sai aqui, é informação
 // interna.
-import { Document, Font, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
+import { StyleSheet, Text, View } from "@react-pdf/renderer"
 import { format } from "date-fns"
 import { ptBR } from "date-fns/locale"
 
+import { ReportDocument, ReportHeader, SubjectRow } from "@/components/pdf/report-parts"
+import { pdfColor, pdfFont, pdfStyles } from "@/components/pdf/theme"
 import { amountInWords } from "@/lib/amount-in-words"
 import { formatDocument, onlyDigits } from "@/lib/document"
 import { formatBRL, formatDate } from "@/lib/format"
-import { capiHex, printNeutral } from "@/lib/print-palette"
-import { formatBusinessDate } from "@/lib/today"
+import { formatBusinessDateTime } from "@/lib/today"
 import { netSettledAmount } from "@/modules/settlements/domain"
 import type { SettlementReceipt } from "@/modules/settlements/types"
 
-// Sem hifenização: o react-pdf quebra em inglês e partia nomes próprios e a
-// descrição do lançamento no meio ("TRIA-GEN").
-Font.registerHyphenationCallback((word) => [word])
-
-const ink = capiHex.black
-const { soft, line } = printNeutral
-
+// O recibo é um documento, não uma lista: a moldura é a do padrão de PDFs
+// (components/pdf/), o miolo é texto corrido com o valor em destaque e a
+// assinatura.
 const styles = StyleSheet.create({
-  page: { paddingTop: 0, paddingBottom: 40, paddingHorizontal: 48, fontFamily: "Helvetica", fontSize: 10.5, color: ink },
-  accent: { height: 5, backgroundColor: capiHex.purpleDark, marginHorizontal: -48, marginBottom: 32 },
-  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-  orgName: { fontSize: 13, fontFamily: "Helvetica-Bold" },
-  orgDocument: { fontSize: 9, color: soft, marginTop: 3 },
-  kind: { fontSize: 12, color: capiHex.purple, fontFamily: "Helvetica-Bold", textTransform: "uppercase", letterSpacing: 2, textAlign: "right" },
-  number: { fontSize: 9, color: soft, marginTop: 3, textAlign: "right" },
   amountPanel: {
-    marginTop: 28,
+    marginTop: 18,
     paddingVertical: 14,
     paddingHorizontal: 18,
-    backgroundColor: capiHex.lilacLight,
+    backgroundColor: pdfColor.lilac,
     borderLeftWidth: 3,
-    borderLeftColor: capiHex.purple,
+    borderLeftColor: pdfColor.purple,
   },
-  amountLabel: { fontSize: 8, color: soft, textTransform: "uppercase", letterSpacing: 0.8 },
-  amount: { fontSize: 26, fontFamily: "Helvetica-Bold", color: capiHex.purpleDark, marginTop: 4 },
-  body: { marginTop: 24, lineHeight: 1.6 },
-  bold: { fontFamily: "Helvetica-Bold" },
-  breakdown: { marginTop: 20, borderTopWidth: 0.75, borderTopColor: line },
-  breakdownTitle: { fontSize: 8, color: soft, textTransform: "uppercase", letterSpacing: 0.8, marginTop: 10, marginBottom: 4 },
-  breakdownRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 3, fontSize: 9.5 },
-  breakdownTotal: { flexDirection: "row", justifyContent: "space-between", paddingTop: 5, marginTop: 3, borderTopWidth: 0.75, borderTopColor: line, fontSize: 9.5, fontFamily: "Helvetica-Bold" },
-  place: { marginTop: 36 },
+  amount: { fontSize: 26, fontFamily: pdfFont.bold, color: pdfColor.purpleDark, marginTop: 4 },
+  body: { marginTop: 24, fontSize: 10.5, lineHeight: 1.6 },
+  breakdown: { marginTop: 20, borderTopWidth: 0.75, borderTopColor: pdfColor.line, fontSize: 9.5 },
+  breakdownTitle: { marginTop: 10, marginBottom: 4 },
+  breakdownRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 3 },
+  breakdownTotal: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingTop: 5,
+    marginTop: 3,
+    borderTopWidth: 0.75,
+    borderTopColor: pdfColor.line,
+    fontFamily: pdfFont.bold,
+  },
+  place: { marginTop: 36, fontSize: 10.5 },
   signature: { marginTop: 56, width: 260 },
-  signatureLine: { borderTopWidth: 0.75, borderTopColor: ink, marginBottom: 6 },
-  signatureName: { fontFamily: "Helvetica-Bold", fontSize: 10 },
-  signatureDocument: { fontSize: 9, color: soft, marginTop: 2 },
-  footer: { position: "absolute", bottom: 22, left: 48, right: 48, fontSize: 7.5, color: soft, flexDirection: "row", justifyContent: "space-between" },
+  signatureLine: { borderTopWidth: 0.75, borderTopColor: pdfColor.ink, marginBottom: 6 },
+  signatureName: { fontFamily: pdfFont.bold, fontSize: 10 },
+  signatureDocument: { fontSize: 9, color: pdfColor.soft, marginTop: 2 },
 })
 
 interface Party {
@@ -94,78 +89,76 @@ export function SettlementReceiptPdf({
   const number = receipt.number ?? "—"
 
   return (
-    <Document title={`Recibo ${number} - ${payer.name}`} language="pt-BR">
-      <Page size="A4" style={styles.page}>
-        <View style={styles.accent} fixed />
+    <ReportDocument
+      title={`Recibo ${number} - ${payer.name}`}
+      organizationName={payee.name}
+      reportName={`Recibo nº ${number}`}
+    >
+      <ReportHeader
+        organizationName={payee.name}
+        organizationDocument={payee.document}
+        kind="Recibo"
+        details={[
+          { label: "Nº", value: number },
+          { label: "Emitido em", value: formatBusinessDateTime(generatedAt) },
+        ]}
+      />
 
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.orgName}>{payee.name}</Text>
-            {payee.document && <Text style={styles.orgDocument}>{documentText(payee)}</Text>}
-          </View>
-          <View>
-            <Text style={styles.kind}>Recibo</Text>
-            <Text style={styles.number}>Nº {number}</Text>
-          </View>
-        </View>
+      <SubjectRow label="Pagador" value={payer.name} />
 
-        <View style={styles.amountPanel}>
-          <Text style={styles.amountLabel}>{isReceivable ? "Valor recebido" : "Valor pago"}</Text>
-          <Text style={styles.amount}>{formatBRL(total)}</Text>
-        </View>
+      <View style={styles.amountPanel}>
+        <Text style={pdfStyles.panelLabel}>{isReceivable ? "Valor recebido" : "Valor pago"}</Text>
+        <Text style={styles.amount}>{formatBRL(total)}</Text>
+      </View>
 
-        <Text style={styles.body}>
-          Recebemos de <Text style={styles.bold}>{payer.name}</Text>, {documentText(payer)}, a quantia de{" "}
-          <Text style={styles.bold}>{formatBRL(total)}</Text> ({amountInWords(total)}), referente a{" "}
-          <Text style={styles.bold}>{receipt.entryDescription}</Text>
-          {receipt.installment && (
-            <>
-              , parcela <Text style={styles.bold}>{receipt.installment}</Text>
-            </>
-          )}
-          , com vencimento em <Text style={styles.bold}>{formatDate(receipt.entryDueDate)}</Text>, pago em{" "}
-          <Text style={styles.bold}>{formatDate(receipt.settledAt)}</Text>. Pelo que damos plena quitação deste valor.
-        </Text>
-
-        {hasAdjustments && (
-          <View style={styles.breakdown} wrap={false}>
-            <Text style={styles.breakdownTitle}>Composição do valor</Text>
-            <View style={styles.breakdownRow}>
-              <Text>Valor original</Text>
-              <Text>{formatBRL(receipt.settledAmount)}</Text>
-            </View>
-            {receipt.interest + receipt.fine > 0 && (
-              <View style={styles.breakdownRow}>
-                <Text>Juros e Multa</Text>
-                <Text>+ {formatBRL(receipt.interest + receipt.fine)}</Text>
-              </View>
-            )}
-            {receipt.discount > 0 && (
-              <View style={styles.breakdownRow}>
-                <Text>Desconto</Text>
-                <Text>- {formatBRL(receipt.discount)}</Text>
-              </View>
-            )}
-            <View style={styles.breakdownTotal}>
-              <Text>Total</Text>
-              <Text>{formatBRL(total)}</Text>
-            </View>
-          </View>
+      <Text style={styles.body}>
+        Recebemos de <Text style={pdfStyles.bold}>{payer.name}</Text>, {documentText(payer)}, a quantia de{" "}
+        <Text style={pdfStyles.bold}>{formatBRL(total)}</Text>
+        {/* Um texto só: pedaços separados deixam o react-pdf quebrar a linha entre "(" e a palavra, com hífen. */}
+        {` (${amountInWords(total)}), referente a `}
+        <Text style={pdfStyles.bold}>{receipt.entryDescription}</Text>
+        {receipt.installment && (
+          <>
+            , parcela <Text style={pdfStyles.bold}>{receipt.installment}</Text>
+          </>
         )}
+        , com vencimento em <Text style={pdfStyles.bold}>{formatDate(receipt.entryDueDate)}</Text>, pago em{" "}
+        <Text style={pdfStyles.bold}>{formatDate(receipt.settledAt)}</Text>. Pelo que damos plena quitação deste valor.
+      </Text>
 
-        <Text style={styles.place}>____________________________, {longDate(receipt.settledAt)}.</Text>
-
-        <View style={styles.signature} wrap={false}>
-          <View style={styles.signatureLine} />
-          <Text style={styles.signatureName}>{payee.name}</Text>
-          <Text style={styles.signatureDocument}>{documentText(payee)}</Text>
+      {hasAdjustments && (
+        <View style={styles.breakdown} wrap={false}>
+          <Text style={[pdfStyles.panelLabel, styles.breakdownTitle]}>Composição do valor</Text>
+          <View style={styles.breakdownRow}>
+            <Text>Valor original</Text>
+            <Text>{formatBRL(receipt.settledAmount)}</Text>
+          </View>
+          {receipt.interest + receipt.fine > 0 && (
+            <View style={styles.breakdownRow}>
+              <Text>Juros e Multa</Text>
+              <Text>+ {formatBRL(receipt.interest + receipt.fine)}</Text>
+            </View>
+          )}
+          {receipt.discount > 0 && (
+            <View style={styles.breakdownRow}>
+              <Text>Desconto</Text>
+              <Text>- {formatBRL(receipt.discount)}</Text>
+            </View>
+          )}
+          <View style={styles.breakdownTotal}>
+            <Text>Total</Text>
+            <Text>{formatBRL(total)}</Text>
+          </View>
         </View>
+      )}
 
-        <View style={styles.footer} fixed>
-          <Text>Recibo Nº {number}</Text>
-          <Text>Emitido em {formatBusinessDate(generatedAt)} pelo Capi</Text>
-        </View>
-      </Page>
-    </Document>
+      <Text style={styles.place}>____________________________, {longDate(receipt.settledAt)}.</Text>
+
+      <View style={styles.signature} wrap={false}>
+        <View style={styles.signatureLine} />
+        <Text style={styles.signatureName}>{payee.name}</Text>
+        <Text style={styles.signatureDocument}>{documentText(payee)}</Text>
+      </View>
+    </ReportDocument>
   )
 }

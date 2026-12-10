@@ -28,7 +28,7 @@ beforeAll(async () => {
         name: "Fornecedor de teste",
         document: `supplier-${suffix}`,
         personType: "COMPANY",
-        contactType: "SUPPLIER",
+        contactTypes: ["SUPPLIER"],
       },
     }),
   ])

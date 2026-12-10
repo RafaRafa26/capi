@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { orgPath } from "@/lib/org-path";
 import { requireSession } from "@/modules/auth/session";
 import { createContact, createQuickContact, updateContact } from "@/modules/contacts/service";
+import { createPortalLink, revokePortalLink } from "@/modules/portal/service";
+import { portalPath } from "@/modules/portal/token";
 import { contactInputSchema, quickContactSchema } from "@/modules/contacts/schema";
 import { failure, type Result } from "@/shared/errors";
 import type { Contact } from "@/modules/contacts/types";
@@ -69,6 +71,35 @@ export async function createQuickContactAction(form: FormData): Promise<Result<C
     revalidatePath(orgPath(session.organizationId, "/contacts"));
 
     return { ok: true, data: contact };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+// Portal do favorecido (RN-38): só o administrador gera e revoga o link.
+// Ele aparece em Contatos e em Repasses, então as duas telas se atualizam.
+function revalidatePortalScreens(organizationId: string) {
+  revalidatePath(orgPath(organizationId, "/contacts"));
+  revalidatePath(orgPath(organizationId, "/payout"));
+}
+
+export async function generatePortalLinkAction(contactId: string): Promise<Result<{ path: string }>> {
+  try {
+    const session = await requireSession("managePortal");
+    const link = await createPortalLink(session.organizationId, contactId, session.userId);
+    revalidatePortalScreens(session.organizationId);
+    return { ok: true, data: { path: portalPath(link.id) } };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export async function revokePortalLinkAction(contactId: string): Promise<Result> {
+  try {
+    const session = await requireSession("managePortal");
+    await revokePortalLink(session.organizationId, contactId, session.userId);
+    revalidatePortalScreens(session.organizationId);
+    return { ok: true, data: undefined };
   } catch (error) {
     return failure(error);
   }

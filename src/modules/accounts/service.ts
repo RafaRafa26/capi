@@ -38,12 +38,19 @@ const ENTRY_INCLUDE = {
 
 type EntryWithRelations = Awaited<ReturnType<typeof loadEntries>>[number]
 
-function loadEntries(tx: Tx, where: { type?: "RECEIVABLE" | "PAYABLE"; id?: string }) {
+function loadEntries(tx: Tx, where: { type?: "RECEIVABLE" | "PAYABLE"; id?: string; beneficiaryId?: string }) {
+  const { beneficiaryId, ...rest } = where
   return tx.entry.findMany({
     // One query with JOINs instead of ~10 sequential ones (one per relation).
     relationLoadStrategy: "join",
     // Transferência (RN-15) não é conta a receber/pagar — nem buscada por id.
-    where: { ...where, type: where.type ?? { in: ["RECEIVABLE", "PAYABLE"] }, status: { not: "CANCELED" } },
+    where: {
+      ...rest,
+      type: rest.type ?? { in: ["RECEIVABLE", "PAYABLE"] },
+      status: { not: "CANCELED" },
+      // A venda (parcelada ou avulsa) com destinação para este favorecido.
+      ...(beneficiaryId ? { sale: { allocations: { some: { beneficiaryId } } } } : {}),
+    },
     include: ENTRY_INCLUDE,
     orderBy: { dueDate: "asc" },
   })
@@ -143,6 +150,18 @@ export async function listReceivables(organizationId: string): Promise<AccountEn
 }
 
 /**
+ * As contas a receber que envolvem um favorecido: toda parcela de venda —
+ * parcelada, recorrente ou de parcela única (o "avulso" com repasse, RN-28) —
+ * cuja destinação inclui ele. É o que o portal do favorecido mostra (RN-38).
+ */
+export async function listReceivablesForBeneficiary(organizationId: string, beneficiaryId: string): Promise<AccountEntry[]> {
+  return withOrganization(organizationId, async (tx) => {
+    const entries = await loadEntries(tx, { type: "RECEIVABLE", beneficiaryId })
+    return entries.map((entry) => toAccountEntry(entry, "rec"))
+  })
+}
+
+/**
  * One lançamento with the same shape the lists use — so the detail Sheet can
  * be opened from somewhere that didn't load the whole ledger, like the
  * favorecido's extrato drilling into the conta a receber that credited him.
@@ -159,7 +178,7 @@ export async function getAccountEntryById(organizationId: string, entryId: strin
 export async function listBeneficiaries(organizationId: string): Promise<{ id: string; name: string }[]> {
   return withOrganization(organizationId, (tx) =>
     tx.contact.findMany({
-      where: { contactType: "BENEFICIARY" },
+      where: { contactTypes: { has: "BENEFICIARY" } },
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     }),

@@ -9,7 +9,7 @@ import type { Sale } from "./types";
 async function loadClient(tx: Tx, contactId: string) {
   const contact = await tx.contact.findUnique({ where: { id: contactId } });
   if (!contact) throw new NotFound("Cliente");
-  if (contact.contactType !== "CLIENT") {
+  if (!contact.contactTypes.includes("CLIENT")) {
     throw new BusinessError("O contato selecionado não é do tipo Cliente.", "contactId");
   }
   return contact;
@@ -37,7 +37,7 @@ async function loadBeneficiaries(tx: Tx, beneficiaryIds: string[]) {
   if (beneficiaries.length !== uniqueIds.length) {
     throw new BusinessError("Um dos favorecidos selecionados não foi encontrado.");
   }
-  const notBeneficiary = beneficiaries.find((b) => b.contactType !== "BENEFICIARY");
+  const notBeneficiary = beneficiaries.find((b) => !b.contactTypes.includes("BENEFICIARY"));
   if (notBeneficiary) {
     throw new BusinessError(`"${notBeneficiary.name}" não é um contato do tipo Favorecido.`);
   }

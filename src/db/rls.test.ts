@@ -54,7 +54,7 @@ describe("row level security (AD-02)", () => {
             name: "Should not be allowed",
             document: `leak-${Date.now()}`,
             personType: "INDIVIDUAL",
-            contactType: "CLIENT",
+            contactTypes: ["CLIENT"],
           },
         }),
       ),

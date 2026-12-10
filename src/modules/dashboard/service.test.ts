@@ -26,7 +26,7 @@ beforeAll(async () => {
         name: "Fornecedor dashboard",
         document: `dashboard-supplier-${suffix}`,
         personType: "COMPANY",
-        contactType: "SUPPLIER",
+        contactTypes: ["SUPPLIER"],
       },
     }),
   ])

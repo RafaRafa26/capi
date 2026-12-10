@@ -1,11 +1,15 @@
 // URLs leave the app inside every analytics event. Some carry things that
 // must not: the invitation token in /invite/<token> (a credential), the
-// e-mail in /signup?email=..., OAuth state and codes in /oauth/authorize?...
+// e-mail in /signup?email=..., OAuth state and codes in /oauth/authorize?...,
+// the favorecido portal token in /f/<token> (the link itself is the access).
 // Query strings and fragments are dropped wholesale — the pages that use
 // them for filters lose nothing that matters for product analytics — and
 // path segments that are secrets are replaced by a placeholder.
 
-const SECRET_SEGMENTS: [RegExp, string][] = [[/^(\/invite\/)[^/]+/, "$1:token"]]
+const SECRET_SEGMENTS: [RegExp, string][] = [
+  [/^(\/invite\/)[^/]+/, "$1:token"],
+  [/^(\/f\/)[^/]+/, "$1:token"],
+]
 
 /** Properties posthog-js fills with a URL or a path. */
 const URL_PROPERTIES = [

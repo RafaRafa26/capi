@@ -27,7 +27,7 @@ beforeAll(async () => {
       name: "Fazenda Santa Luzia",
       document: `beneficiary-${suffix}`,
       personType: "COMPANY",
-      contactType: "BENEFICIARY",
+      contactTypes: ["BENEFICIARY"],
       bankDetails: { pixKey: `pix-${suffix}` },
     },
   })
@@ -125,7 +125,7 @@ async function newBeneficiary(name: string) {
       name,
       document: `beneficiary-${name}-${Date.now()}-${Math.random()}`,
       personType: "INDIVIDUAL",
-      contactType: "BENEFICIARY",
+      contactTypes: ["BENEFICIARY"],
     },
   })
 }
@@ -154,7 +154,7 @@ describe("getPayoutSummary", () => {
         name: "Favorecido sem saldo",
         document: `beneficiary-empty-${Date.now()}`,
         personType: "INDIVIDUAL",
-        contactType: "BENEFICIARY",
+        contactTypes: ["BENEFICIARY"],
       },
     })
 
@@ -192,7 +192,7 @@ describe("generatePayout", () => {
         name: "Favorecido sem repasse",
         document: `beneficiary-no-balance-${Date.now()}`,
         personType: "INDIVIDUAL",
-        contactType: "BENEFICIARY",
+        contactTypes: ["BENEFICIARY"],
       },
     })
 
@@ -273,7 +273,7 @@ describe("listAvailableCredits", () => {
         name: "Favorecido FIFO",
         document: `beneficiary-fifo-${Date.now()}`,
         personType: "INDIVIDUAL",
-        contactType: "BENEFICIARY",
+        contactTypes: ["BENEFICIARY"],
       },
     })
 
@@ -502,7 +502,7 @@ describe("generatePayout paid to another contact", () => {
         name,
         document: `supplier-${Date.now()}-${Math.random()}`,
         personType: "COMPANY",
-        contactType: "SUPPLIER",
+        contactTypes: ["SUPPLIER"],
       },
     })
   }

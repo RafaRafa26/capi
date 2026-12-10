@@ -9,10 +9,13 @@ export type Permission =
   | "write"
   /** Invite, remove and change the role of members. */
   | "manageMembers"
+  /** Generate and revoke a favorecido's portal link (RN-38). Copying it is "write". */
+  | "managePortal"
 
 const grants: Record<Permission, readonly Role[]> = {
   write: ["ADMIN", "OPERATOR"],
   manageMembers: ["ADMIN"],
+  managePortal: ["ADMIN"],
 }
 
 export function can(role: Role, permission: Permission): boolean {
