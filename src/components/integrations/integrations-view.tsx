@@ -164,22 +164,44 @@ function ChatGptGuide({ serverUrl, enabled }: { serverUrl: string; enabled: bool
   }
   return (
     <Steps>
-      <Step n={1} title="Ative o Modo desenvolvedor">
+      <Step n={1} title="Abra os Plug-ins do ChatGPT">
         <p>
-          No ChatGPT, vá em <Kbd>Configurações › Apps e conectores › Configurações avançadas</Kbd> e ative o{" "}
-          <Kbd>Modo desenvolvedor</Kbd>. Em contas de empresa, quem administra o workspace pode precisar liberá-lo.
+          Acesse{" "}
+          <a
+            href="https://chatgpt.com/plugins"
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            chatgpt.com/plugins
+          </a>
+          , clique no botão <Kbd>+</Kbd> e depois em <Kbd>Adicionar servidor MCP personalizado</Kbd>.
         </p>
       </Step>
-      <Step n={2} title="Crie o conector">
+      <Step n={2} title="Informe o nome e o endereço do Capi">
         <p>
-          Em <Kbd>Apps e conectores</Kbd>, clique em <Kbd>Criar</Kbd>. Nome: <Kbd>Capi</Kbd>; autenticação:{" "}
-          <Kbd>OAuth</Kbd>; URL do servidor:
+          Nome: <Kbd>Capi</Kbd>. Descrição: <Kbd>Financeiro da empresa no Capi</Kbd>. Em <Kbd>Conexão</Kbd>, cole
+          a URL do servidor:
         </p>
         <CopyField value={serverUrl} label="Endereço do servidor MCP" />
       </Step>
-      <Step n={3} title="Autorize e use">
-        <p>Entre no Capi na janela que abrir, clique em Permitir e escolha o Capi nas ferramentas da conversa.</p>
+      <Step n={3} title="Configure a autenticação e crie o plugin">
+        <p>
+          Escolha autenticação por <Kbd>OAuth</Kbd>, leia o aviso e selecione <Kbd>Entendo e quero continuar</Kbd>.
+          Depois, clique em <Kbd>Criar como plugin</Kbd> e confira as ferramentas que o ChatGPT encontrou.
+        </p>
       </Step>
+      <Step n={4} title="Instale, autorize e use">
+        <p>
+          Instale o plugin e comece uma conversa nova. Digite <Kbd>@</Kbd> na caixa de mensagem e escolha o{" "}
+          <Kbd>Capi</Kbd>. Na primeira consulta, o ChatGPT abre a tela do Capi: entre com seu e-mail e senha e clique
+          em <Kbd>Permitir</Kbd>.
+        </p>
+      </Step>
+      <p className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
+        O que dá para adicionar depende das políticas da sua conta e do seu workspace no ChatGPT. Os nomes dos menus
+        podem variar um pouco entre versões.
+      </p>
     </Steps>
   )
 }
