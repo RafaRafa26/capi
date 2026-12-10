@@ -178,7 +178,7 @@ export async function getAccountEntryById(organizationId: string, entryId: strin
 export async function listBeneficiaries(organizationId: string): Promise<{ id: string; name: string }[]> {
   return withOrganization(organizationId, (tx) =>
     tx.contact.findMany({
-      where: { contactType: "BENEFICIARY" },
+      where: { contactTypes: { has: "BENEFICIARY" } },
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     }),

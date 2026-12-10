@@ -322,7 +322,9 @@ model Contact {
   legalName      String?     @map("legal_name")
   document       String?
   personType     PersonType  @map("person_type")
-  contactType    ContactType @map("contact_type")
+  // Os papéis do contato, na ordem de CONTACT_TYPES (src/modules/contacts/types.ts);
+  // nunca vazio (CHECK no banco). O primeiro é o principal — dá a cor do avatar.
+  contactTypes   ContactType[] @map("contact_types")
   phone          String?
   email          String?
   city           String?

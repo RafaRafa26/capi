@@ -1,5 +1,9 @@
 import { z } from "zod"
 
+import { sortContactTypes } from "./types"
+
+const contactTypeSchema = z.enum(["CLIENT", "SUPPLIER", "BENEFICIARY", "EMPLOYEE", "PARTNER"])
+
 const optionalText = z.string().trim().optional().or(z.literal(""))
 
 // Só o nome é obrigatório: documento, razão social e dados bancários podem
@@ -18,7 +22,9 @@ export const contactInputSchema = z.object({
   legalName: optionalText,
   document: optionalText,
   personType: z.enum(["INDIVIDUAL", "COMPANY"]),
-  contactType: z.enum(["CLIENT", "SUPPLIER", "BENEFICIARY", "EMPLOYEE", "PARTNER"]),
+  // Um ou mais papéis — o mesmo contato pode ser, por exemplo, Cliente e
+  // Favorecido. Guardados sem repetição e sempre na mesma ordem.
+  contactTypes: z.array(contactTypeSchema).min(1, "Escolha ao menos um tipo.").transform(sortContactTypes),
   phone: optionalText,
   email: z.email("Informe um e-mail válido.").optional().or(z.literal("")),
   city: optionalText,
@@ -34,7 +40,7 @@ export type ContactInput = z.infer<typeof contactInputSchema>
 // screen.
 export const quickContactSchema = z.object({
   name: z.string().trim().min(1, "Informe o nome."),
-  contactType: z.enum(["CLIENT", "SUPPLIER", "BENEFICIARY", "EMPLOYEE", "PARTNER"]),
+  contactType: contactTypeSchema,
 })
 
 export type QuickContactInput = z.infer<typeof quickContactSchema>

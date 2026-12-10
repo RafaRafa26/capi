@@ -33,7 +33,7 @@ function beneficiaryInput(document: string, overrides: Partial<ContactInput> = {
     name: "Ana Favorecida",
     document,
     personType: "INDIVIDUAL",
-    contactType: "BENEFICIARY",
+    contactTypes: ["BENEFICIARY"],
     bankDetails,
     ...overrides,
   }
@@ -46,20 +46,36 @@ async function createBeneficiary(document: string) {
       name: "Ana",
       document,
       personType: "INDIVIDUAL",
-      contactType: "BENEFICIARY",
+      contactTypes: ["BENEFICIARY"],
       bankDetails,
     },
   })
 }
 
+describe("contactInputSchema", () => {
+  it("requires at least one type", () => {
+    const parsed = contactInputSchema.safeParse({ name: "Sem tipo", personType: "INDIVIDUAL", contactTypes: [] })
+    expect(parsed.error?.issues.map((issue) => issue.path[0])).toEqual(["contactTypes"])
+  })
+
+  it("keeps the types without repetition and in the canonical order", () => {
+    const parsed = contactInputSchema.parse({
+      name: "Vários",
+      personType: "INDIVIDUAL",
+      contactTypes: ["PARTNER", "BENEFICIARY", "CLIENT", "BENEFICIARY"],
+    })
+    expect(parsed.contactTypes).toEqual(["CLIENT", "BENEFICIARY", "PARTNER"])
+  })
+})
+
 describe("createContact", () => {
   it("only requires the name", () => {
-    const parsed = contactInputSchema.safeParse({ name: "", personType: "COMPANY", contactType: "BENEFICIARY" })
+    const parsed = contactInputSchema.safeParse({ name: "", personType: "COMPANY", contactTypes: ["BENEFICIARY"] })
     expect(parsed.error?.issues.map((issue) => issue.path[0])).toEqual(["name"])
   })
 
   it("lets several contacts go without a document", async () => {
-    const input = contactInputSchema.parse({ name: "Sem doc", document: "", personType: "INDIVIDUAL", contactType: "CLIENT" })
+    const input = contactInputSchema.parse({ name: "Sem doc", document: "", personType: "INDIVIDUAL", contactTypes: ["CLIENT"] })
     const first = await createContact(org.id, input)
     const second = await createContact(org.id, input)
     expect([first.document, second.document]).toEqual([null, null])
@@ -71,7 +87,7 @@ describe("createContact", () => {
       contactInputSchema.parse({
         name: "Favorecido parcial",
         personType: "COMPANY",
-        contactType: "BENEFICIARY",
+        contactTypes: ["BENEFICIARY"],
         bankDetails: { pixKey: "pix@example.test", bank: "" },
       }),
     )
@@ -85,18 +101,34 @@ describe("createContact", () => {
       contactInputSchema.parse({
         name: "Favorecido sem banco",
         personType: "INDIVIDUAL",
-        contactType: "BENEFICIARY",
+        contactTypes: ["BENEFICIARY"],
         bankDetails: { pixKey: "", bank: "" },
       }),
     )
     expect(empty.bankDetails).toBeNull()
+  })
+
+  it("saves a contact that is both client and favorecido, with the bank details", async () => {
+    const contact = await createContact(
+      org.id,
+      contactInputSchema.parse({
+        name: "Cliente e favorecido",
+        personType: "INDIVIDUAL",
+        contactTypes: ["BENEFICIARY", "CLIENT"],
+        bankDetails: { pixKey: "dois@example.test" },
+      }),
+    )
+    expect(contact).toMatchObject({
+      contactTypes: ["CLIENT", "BENEFICIARY"],
+      bankDetails: { pixKey: "dois@example.test" },
+    })
   })
 })
 
 describe("updateContact", () => {
   it("completes a quick-added contact that had no document yet", async () => {
     const quick = await prismaAdmin.contact.create({
-      data: { organizationId: org.id, name: "Rápido", personType: "INDIVIDUAL", contactType: "CLIENT" },
+      data: { organizationId: org.id, name: "Rápido", personType: "INDIVIDUAL", contactTypes: ["CLIENT"] },
     })
 
     await updateContact(org.id, quick.id, {
@@ -104,7 +136,7 @@ describe("updateContact", () => {
       legalName: "Rápido Ltda",
       document: `cnpj-${suffix}`,
       personType: "COMPANY",
-      contactType: "SUPPLIER",
+      contactTypes: ["SUPPLIER"],
       email: "rapido@example.test",
     })
 
@@ -113,7 +145,7 @@ describe("updateContact", () => {
       legalName: "Rápido Ltda",
       document: `cnpj-${suffix}`,
       personType: "COMPANY",
-      contactType: "SUPPLIER",
+      contactTypes: ["SUPPLIER"],
       email: "rapido@example.test",
       phone: null,
       bankDetails: null,
@@ -132,9 +164,9 @@ describe("updateContact", () => {
   it("lets a favorecido with nothing linked change type", async () => {
     const contact = await createBeneficiary(`free-${suffix}`)
 
-    await updateContact(org.id, contact.id, beneficiaryInput(`free-${suffix}`, { contactType: "CLIENT" }))
+    await updateContact(org.id, contact.id, beneficiaryInput(`free-${suffix}`, { contactTypes: ["CLIENT"] }))
 
-    expect(await getContact(org.id, contact.id)).toMatchObject({ contactType: "CLIENT", bankDetails: null })
+    expect(await getContact(org.id, contact.id)).toMatchObject({ contactTypes: ["CLIENT"], bankDetails: null })
   })
 
   it("keeps a favorecido that already has a sale split to it as a favorecido", async () => {
@@ -156,12 +188,20 @@ describe("updateContact", () => {
     })
 
     await expect(
-      updateContact(org.id, contact.id, beneficiaryInput(`linked-${suffix}`, { contactType: "CLIENT" })),
-    ).rejects.toThrow("não dá para trocar o tipo")
+      updateContact(org.id, contact.id, beneficiaryInput(`linked-${suffix}`, { contactTypes: ["CLIENT"] })),
+    ).rejects.toThrow("não dá para tirar o papel de Favorecido")
 
-    // Os outros dados continuam editáveis.
-    await updateContact(org.id, contact.id, beneficiaryInput(`linked-${suffix}`, { name: "Ana Souza" }))
-    expect(await getContact(org.id, contact.id)).toMatchObject({ name: "Ana Souza", contactType: "BENEFICIARY" })
+    // Os outros dados continuam editáveis, e dá para acrescentar papéis.
+    await updateContact(
+      org.id,
+      contact.id,
+      beneficiaryInput(`linked-${suffix}`, { name: "Ana Souza", contactTypes: ["BENEFICIARY", "CLIENT"] }),
+    )
+    expect(await getContact(org.id, contact.id)).toMatchObject({
+      name: "Ana Souza",
+      contactTypes: ["CLIENT", "BENEFICIARY"],
+      bankDetails,
+    })
   })
 
   it("can't touch another organization's contact", async () => {

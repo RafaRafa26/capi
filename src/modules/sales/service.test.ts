@@ -20,7 +20,7 @@ beforeAll(async () => {
         name: "Test Beneficiary",
         document: `beneficiary-${suffix}`,
         personType: "INDIVIDUAL",
-        contactType: "BENEFICIARY",
+        contactTypes: ["BENEFICIARY"],
       },
     }),
     prismaAdmin.contact.create({
@@ -29,7 +29,7 @@ beforeAll(async () => {
         name: "Other Beneficiary",
         document: `beneficiary-${suffix}-2`,
         personType: "INDIVIDUAL",
-        contactType: "BENEFICIARY",
+        contactTypes: ["BENEFICIARY"],
       },
     }),
   ]);
@@ -95,6 +95,22 @@ describe("createSale", () => {
     await expect(
       createSale(org.id, { ...baseInput(), contactId: beneficiaryId }),
     ).rejects.toThrow(BusinessError);
+  });
+
+  it("accepts a contact that is both client and favorecido on either side of the sale", async () => {
+    const both = await prismaAdmin.contact.create({
+      data: { organizationId: org.id, name: "Cliente e favorecido", personType: "INDIVIDUAL", contactTypes: ["CLIENT", "BENEFICIARY"] },
+    });
+
+    const asClient = await createSale(org.id, { ...baseInput(), contactId: both.id });
+    expect(asClient.contactId).toBe(both.id);
+
+    const asBeneficiary = await createSale(org.id, {
+      ...baseInput(),
+      allocationMode: "PERCENTAGE",
+      allocations: [{ beneficiaryId: both.id, value: 100 }],
+    });
+    expect(asBeneficiary.allocations.map((a) => a.beneficiaryId)).toEqual([both.id]);
   });
 
   it("rejects a category that isn't INCOME", async () => {

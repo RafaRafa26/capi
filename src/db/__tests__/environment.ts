@@ -44,7 +44,7 @@ export async function createTestOrganization(label: string): Promise<TestOrg> {
       name: "Test Contact",
       document: `contact-${suffix}`,
       personType: "INDIVIDUAL",
-      contactType: "CLIENT",
+      contactTypes: ["CLIENT"],
     },
   });
 

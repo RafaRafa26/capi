@@ -31,7 +31,7 @@ beforeAll(async () => {
         name: "Fornecedor Teste",
         document: `supplier-${suffix}`,
         personType: "COMPANY",
-        contactType: "SUPPLIER",
+        contactTypes: ["SUPPLIER"],
       },
     }),
     prismaAdmin.contact.create({
@@ -40,7 +40,7 @@ beforeAll(async () => {
         name: "Favorecido Teste",
         document: `beneficiary-${suffix}`,
         personType: "INDIVIDUAL",
-        contactType: "BENEFICIARY",
+        contactTypes: ["BENEFICIARY"],
       },
     }),
   ])
