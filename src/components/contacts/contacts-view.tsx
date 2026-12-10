@@ -9,17 +9,16 @@ import { formatAccess, PortalLinkQuickAction } from "@/components/portal/portal-
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
-import type { Contact, ContactType } from "@/modules/contacts/types"
+import { CONTACT_TYPES, type Contact, type ContactType } from "@/modules/contacts/types"
 import type { PortalLinkView, PortalPermissions } from "@/modules/portal/types"
 
 // Contatos em tabela, no mesmo padrão de Contas a receber: uma linha por
 // contato, a linha inteira abre a ficha (painel lateral com abas, em
-// contact-sheet.tsx). O tipo vira abas com contagem, e a coluna Portal só tem
-// conteúdo para favorecidos (RN-38).
+// contact-sheet.tsx). O tipo vira abas com contagem — um contato com vários
+// papéis entra na aba de cada um —, e a coluna Portal só tem conteúdo para
+// favorecidos (RN-38).
 
 type TypeFilter = ContactType | "ALL"
-
-const TYPE_ORDER: ContactType[] = ["CLIENT", "BENEFICIARY", "SUPPLIER", "EMPLOYEE", "PARTNER"]
 
 /** Sem acento e em minúsculas — "antonio" acha "Antônio". */
 function normalize(text: string): string {
@@ -43,7 +42,7 @@ function location(contact: Contact): string | null {
 }
 
 function PortalCell({ contact, link }: { contact: Contact; link: PortalLinkView | undefined }) {
-  if (contact.contactType !== "BENEFICIARY") return <span className="text-muted-foreground">—</span>
+  if (!contact.contactTypes.includes("BENEFICIARY")) return <span className="text-muted-foreground">—</span>
   if (!link) return <span className="text-xs text-muted-foreground">Sem link</span>
   return (
     <span className="flex flex-col gap-0.5">
@@ -60,10 +59,17 @@ function PortalCell({ contact, link }: { contact: Contact; link: PortalLinkView 
   )
 }
 
-function TypeBadge({ type }: { type: ContactType }) {
+function TypeBadges({ types, className }: { types: ContactType[]; className?: string }) {
   return (
-    <span className="inline-flex h-5.5 items-center rounded-full border bg-muted/50 px-2 text-xs font-medium whitespace-nowrap text-muted-foreground">
-      {contactTypeLabel[type]}
+    <span className={cn("flex flex-wrap gap-1", className)}>
+      {types.map((type) => (
+        <span
+          key={type}
+          className="inline-flex h-5.5 items-center rounded-full border bg-muted/50 px-2 text-xs font-medium whitespace-nowrap text-muted-foreground"
+        >
+          {contactTypeLabel[type]}
+        </span>
+      ))}
     </span>
   )
 }
@@ -86,15 +92,17 @@ export function ContactsView({
 
   const counts = React.useMemo(() => {
     const byType = new Map<ContactType, number>()
-    for (const contact of contacts) byType.set(contact.contactType, (byType.get(contact.contactType) ?? 0) + 1)
+    for (const contact of contacts) {
+      for (const type of contact.contactTypes) byType.set(type, (byType.get(type) ?? 0) + 1)
+    }
     return byType
   }, [contacts])
-  const typeTabs = TYPE_ORDER.filter((type) => (counts.get(type) ?? 0) > 0 || type === typeFilter)
+  const typeTabs = CONTACT_TYPES.filter((type) => (counts.get(type) ?? 0) > 0 || type === typeFilter)
 
   const visible = React.useMemo(
     () =>
       contacts.filter(
-        (contact) => (typeFilter === "ALL" || contact.contactType === typeFilter) && matches(contact, search),
+        (contact) => (typeFilter === "ALL" || contact.contactTypes.includes(typeFilter)) && matches(contact, search),
       ),
     [contacts, search, typeFilter],
   )
@@ -183,7 +191,7 @@ export function ContactsView({
               <thead>
                 <tr className="h-10 border-b text-left text-xs text-muted-foreground">
                   <th className="px-3 font-medium">Nome</th>
-                  <th className="w-28 px-3 font-medium">Tipo</th>
+                  <th className="w-44 px-3 font-medium">Tipo</th>
                   <th className="w-60 px-3 font-medium">Telefone e e-mail</th>
                   <th className="w-36 px-3 font-medium">Portal</th>
                   <th className="w-34 px-3">
@@ -207,7 +215,7 @@ export function ContactsView({
                   >
                     <td className="px-3 py-2.5">
                       <div className="flex min-w-0 items-center gap-3">
-                        <ContactAvatar name={contact.name} type={contact.contactType} />
+                        <ContactAvatar name={contact.name} type={contact.contactTypes[0]} />
                         <div className="min-w-0">
                           <p className="truncate font-medium">{contact.name}</p>
                           <p className="truncate text-xs text-muted-foreground">
@@ -218,7 +226,7 @@ export function ContactsView({
                       </div>
                     </td>
                     <td className="px-3 py-2.5">
-                      <TypeBadge type={contact.contactType} />
+                      <TypeBadges types={contact.contactTypes} />
                     </td>
                     <td className="px-3 py-2.5">
                       {contact.phone || contact.email ? (
@@ -234,7 +242,7 @@ export function ContactsView({
                       <PortalCell contact={contact} link={portalLinks[contact.id]} />
                     </td>
                     <td className="px-3 py-2.5 text-right" {...stop}>
-                      {contact.contactType === "BENEFICIARY" && (
+                      {contact.contactTypes.includes("BENEFICIARY") && (
                         <PortalLinkQuickAction
                           contactId={contact.id}
                           link={portalLinks[contact.id]}
@@ -264,16 +272,16 @@ export function ContactsView({
                 )}
               >
                 <div className="flex items-center gap-3">
-                  <ContactAvatar name={contact.name} type={contact.contactType} />
+                  <ContactAvatar name={contact.name} type={contact.contactTypes[0]} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold">{contact.name}</p>
                     <p className="truncate text-xs text-muted-foreground">
                       {[contact.phone, location(contact)].filter(Boolean).join(" · ") || personTypeLabel[contact.personType]}
                     </p>
                   </div>
-                  <TypeBadge type={contact.contactType} />
+                  <TypeBadges types={contact.contactTypes} className="max-w-[45%] justify-end" />
                 </div>
-                {contact.contactType === "BENEFICIARY" && (
+                {contact.contactTypes.includes("BENEFICIARY") && (
                   <div className="flex items-center justify-between gap-2" {...stop}>
                     <PortalCell contact={contact} link={portalLinks[contact.id]} />
                     <PortalLinkQuickAction

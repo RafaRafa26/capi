@@ -110,7 +110,7 @@ function sumCredits(credits: BeneficiaryCredit[] | undefined): number {
 export async function getPayoutSummary(organizationId: string): Promise<PayoutSummary> {
   return withOrganization(organizationId, async (tx) => {
     const [beneficiaries, credits, payouts] = await Promise.all([
-      tx.contact.findMany({ where: { contactType: "BENEFICIARY" }, orderBy: { name: "asc" } }),
+      tx.contact.findMany({ where: { contactTypes: { has: "BENEFICIARY" } }, orderBy: { name: "asc" } }),
       loadCredits(tx),
       loadPayoutTotals(tx),
     ])
@@ -394,7 +394,7 @@ export async function generatePayout(organizationId: string, input: GeneratePayo
   await withOrganization(organizationId, async (tx) => {
     const beneficiary = await tx.contact.findUnique({ where: { id: input.beneficiaryId } })
     if (!beneficiary) throw new NotFound("Favorecido")
-    if (beneficiary.contactType !== "BENEFICIARY") {
+    if (!beneficiary.contactTypes.includes("BENEFICIARY")) {
       throw new BusinessError("O contato selecionado não é um favorecido.", "beneficiaryId")
     }
 

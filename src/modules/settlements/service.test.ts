@@ -39,7 +39,7 @@ beforeAll(async () => {
         name: "Fornecedor de teste",
         document: `supplier-${suffix}`,
         personType: "COMPANY",
-        contactType: "SUPPLIER",
+        contactTypes: ["SUPPLIER"],
       },
     }),
     prismaAdmin.contact.create({
@@ -48,7 +48,7 @@ beforeAll(async () => {
         name: "Favorecido de teste",
         document: `beneficiary-${suffix}`,
         personType: "INDIVIDUAL",
-        contactType: "BENEFICIARY",
+        contactTypes: ["BENEFICIARY"],
       },
     }),
   ])
@@ -281,7 +281,7 @@ describe("createSettlementBatch", () => {
         name: "Favorecido com juros",
         document: `beneficiary-interest-${Date.now()}`,
         personType: "INDIVIDUAL",
-        contactType: "BENEFICIARY",
+        contactTypes: ["BENEFICIARY"],
       },
     })
     const { entry } = await createReceivableEntry(10_000, { allocationAmount: 10_000, beneficiaryId: ownBeneficiary.id })

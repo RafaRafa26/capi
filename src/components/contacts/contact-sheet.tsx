@@ -1,19 +1,19 @@
 "use client"
 
 import * as React from "react"
+import { CheckIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { createContactAction, updateContactAction } from "@/app/o/[orgId]/(app)/contacts/actions"
-import { ContactAvatar, contactTypeLabel } from "@/components/contacts/contact-labels"
+import { ContactAvatar, contactTypeLabel, contactTypesLabel } from "@/components/contacts/contact-labels"
 import { PortalLinkCard } from "@/components/portal/portal-link-controls"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
-import type { Contact, ContactType, PersonType } from "@/modules/contacts/types"
+import { CONTACT_TYPES, sortContactTypes, type Contact, type ContactType, type PersonType } from "@/modules/contacts/types"
 import type { PortalLinkView, PortalPermissions } from "@/modules/portal/types"
 
 // A ficha do contato: um painel lateral com abas, como o detalhe do lançamento
@@ -22,6 +22,45 @@ import type { PortalLinkView, PortalPermissions } from "@/modules/portal/types"
 // na hora — copiar, gerar, revogar — e por isso essa aba não tem rodapé.
 
 type Tab = "data" | "bank" | "portal"
+
+/**
+ * Os papéis do contato, como chips que ligam e desligam: um contato pode ser
+ * Cliente e Favorecido ao mesmo tempo. Sempre fica ao menos um marcado — o
+ * último não desliga (para trocar, marque o novo antes).
+ */
+function ContactTypesPicker({ value, onChange }: { value: ContactType[]; onChange: (value: ContactType[]) => void }) {
+  return (
+    <div role="group" aria-label="Tipos de contato" className="flex flex-wrap gap-1.5">
+      {CONTACT_TYPES.map((type) => {
+        const selected = value.includes(type)
+        const onlyOne = selected && value.length === 1
+        return (
+          <button
+            key={type}
+            type="button"
+            aria-pressed={selected}
+            aria-disabled={onlyOne}
+            title={onlyOne ? "O contato precisa de ao menos um tipo." : undefined}
+            onClick={() => {
+              if (onlyOne) return
+              onChange(sortContactTypes(selected ? value.filter((item) => item !== type) : [...value, type]))
+            }}
+            className={cn(
+              "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+              selected
+                ? "border-primary bg-primary/10 text-foreground"
+                : "border-input text-muted-foreground hover:bg-muted hover:text-foreground",
+              onlyOne && "cursor-default",
+            )}
+          >
+            {selected && <CheckIcon className="size-3.5" />}
+            {contactTypeLabel[type]}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
 
 function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; children: React.ReactNode }) {
   return (
@@ -80,14 +119,14 @@ function ContactForm({
   // não controlado muda depois de iniciado.
   const [contact] = React.useState(initialContact)
   const [tab, setTab] = React.useState<Tab>("data")
-  const [contactType, setContactType] = React.useState<ContactType>(contact?.contactType ?? "CLIENT")
+  const [contactTypes, setContactTypes] = React.useState<ContactType[]>(contact?.contactTypes ?? ["CLIENT"])
   const [personType, setPersonType] = React.useState<PersonType>(contact?.personType ?? "INDIVIDUAL")
   const [error, setError] = React.useState<string | null>(null)
   const [pending, setPending] = React.useState(false)
 
-  const isBeneficiary = contactType === "BENEFICIARY"
+  const isBeneficiary = contactTypes.includes("BENEFICIARY")
   // O portal é do favorecido já cadastrado como tal — não de um rascunho.
-  const hasPortal = contact !== null && contact.contactType === "BENEFICIARY"
+  const hasPortal = contact !== null && contact.contactTypes.includes("BENEFICIARY")
   // Cada tipo de pessoa só começa preenchido quando é o do contato.
   const individual = contact?.personType === "INDIVIDUAL" ? contact : undefined
   const company = contact?.personType === "COMPANY" ? contact : undefined
@@ -105,7 +144,7 @@ function ContactForm({
       legalName: personType === "COMPANY" ? values.legalName : undefined,
       document: personType === "COMPANY" ? values.cnpj : values.cpf,
       personType,
-      contactType,
+      contactTypes,
       phone: values.phone,
       email: values.email,
       city: values.city,
@@ -139,8 +178,8 @@ function ContactForm({
 
   const title = contact?.name ?? "Novo contato"
   const subtitle = contact
-    ? [contactTypeLabel[contact.contactType], contact.document].filter(Boolean).join(" · ")
-    : "Comece pelo tipo de contato: ele decide quais dados pedir."
+    ? [contactTypesLabel(contact.contactTypes), contact.document].filter(Boolean).join(" · ")
+    : "Comece pelos tipos de contato: eles decidem quais dados pedir."
 
   return (
     <form
@@ -155,7 +194,7 @@ function ContactForm({
     >
       <SheetHeader className="gap-1 border-b-0 px-5 pt-5 pb-0">
         <div className="flex items-center gap-3 pr-8">
-          {contact && <ContactAvatar name={contact.name} type={contact.contactType} size="lg" />}
+          {contact && <ContactAvatar name={contact.name} type={contact.contactTypes[0]} size="lg" />}
           <div className="min-w-0">
             <SheetTitle className="truncate text-lg">{title}</SheetTitle>
             <SheetDescription className="truncate">{subtitle}</SheetDescription>
@@ -195,20 +234,11 @@ function ContactForm({
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           {/* keepMounted: os campos das abas escondidas continuam no formulário e entram no Salvar. */}
           <TabsContent value="data" keepMounted className="flex flex-col gap-4" data-tab="data">
-            <Field label="Tipo de contato">
-              <Select value={contactType} onValueChange={(value) => value && setContactType(value as ContactType)}>
-                <SelectTrigger className="w-full">
-                  <SelectValue>{(value: ContactType) => contactTypeLabel[value]}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {(Object.keys(contactTypeLabel) as ContactType[]).map((type) => (
-                    <SelectItem key={type} value={type}>
-                      {contactTypeLabel[type]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
+            <div className="flex flex-col gap-1.5">
+              <Label>Tipos de contato</Label>
+              <ContactTypesPicker value={contactTypes} onChange={setContactTypes} />
+              <p className="text-xs text-muted-foreground">Marque todos que valem — por exemplo, Cliente e Favorecido.</p>
+            </div>
 
             <Tabs value={personType} onValueChange={(value) => setPersonType(value as PersonType)} className="gap-3">
               <TabsList className="w-full">

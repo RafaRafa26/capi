@@ -64,7 +64,7 @@ async function seed() {
     },
   })
   const contact = (name: string, contactType: "CLIENT" | "SUPPLIER" | "BENEFICIARY") =>
-    prismaAdmin.contact.create({ data: { organizationId: o, name, personType: "COMPANY", contactType } })
+    prismaAdmin.contact.create({ data: { organizationId: o, name, personType: "COMPANY", contactTypes: [contactType] } })
   const frigorifico = await contact("Frigorífico Boi Forte", "CLIENT")
   const valeVerde = await contact("Agropecuária Vale Verde", "CLIENT")
   const marcos = await contact("Marcos Teixeira", "CLIENT")

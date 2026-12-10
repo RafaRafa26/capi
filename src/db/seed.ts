@@ -49,7 +49,7 @@ async function main() {
         legalName: "Fazenda Santa Rita Agropecuária Ltda",
         document: "12.345.678/0001-90",
         personType: "COMPANY",
-        contactType: "BENEFICIARY",
+        contactTypes: ["BENEFICIARY"],
         bankDetails: {
           pixKey: "12.345.678/0001-90",
           bank: "001 - Banco do Brasil",
@@ -64,7 +64,7 @@ async function main() {
         name: "Paulo Roberto da Silva",
         document: "123.456.789-00",
         personType: "INDIVIDUAL",
-        contactType: "CLIENT",
+        contactTypes: ["CLIENT"],
       },
     ],
   });

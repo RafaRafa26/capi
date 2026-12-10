@@ -9,6 +9,11 @@ export const contactTypeLabel: Record<ContactType, string> = {
   PARTNER: "Sócio",
 }
 
+/** "Cliente, Favorecido" — os papéis de um contato, na ordem guardada. */
+export function contactTypesLabel(types: readonly ContactType[]): string {
+  return types.map((type) => contactTypeLabel[type]).join(", ")
+}
+
 /** Plural, para as abas da lista. */
 export const contactTypePlural: Record<ContactType, string> = {
   CLIENT: "Clientes",
@@ -24,7 +29,8 @@ export const personTypeLabel: Record<PersonType, string> = {
 }
 
 // Um tom por tipo, da paleta dos marcadores (globals.css): o tipo se lê de
-// longe na lista, sem precisar do selo.
+// longe na lista, sem precisar do selo. Com vários papéis, vale o primeiro
+// (o principal, na ordem de CONTACT_TYPES).
 const typeHue: Record<ContactType, string> = {
   CLIENT: "blue",
   SUPPLIER: "amber",

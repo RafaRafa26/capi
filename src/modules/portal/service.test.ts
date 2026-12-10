@@ -43,7 +43,7 @@ async function newContact(org: TestOrg, name: string, contactType: "BENEFICIARY"
       name,
       document: `portal-${name}-${Date.now()}-${Math.random()}`,
       personType: "INDIVIDUAL",
-      contactType,
+      contactTypes: [contactType],
     },
   })
 }
@@ -197,7 +197,7 @@ describe("portal links", () => {
   it("stops opening when the contact is no longer a favorecido", async () => {
     const beneficiary = await newContact(orgA, "Ex-favorecido")
     const link = await createPortalLink(orgA.id, beneficiary.id, orgA.userId)
-    await prismaAdmin.contact.update({ where: { id: beneficiary.id }, data: { contactType: "CLIENT" } })
+    await prismaAdmin.contact.update({ where: { id: beneficiary.id }, data: { contactTypes: ["CLIENT"] } })
     expect(await resolvePortalToken(signPortalToken(link.id))).toBeNull()
   })
 

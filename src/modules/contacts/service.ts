@@ -4,7 +4,7 @@ import { Prisma } from "@/db/generated/client";
 import { withOrganization } from "@/db/client";
 import { BusinessError, NotFound } from "@/shared/errors";
 import type { ContactInput } from "./schema";
-import type { BankDetails, Contact } from "./types";
+import { sortContactTypes, type BankDetails, type Contact } from "./types";
 
 const FIELDS = {
   id: true,
@@ -12,7 +12,7 @@ const FIELDS = {
   legalName: true,
   document: true,
   personType: true,
-  contactType: true,
+  contactTypes: true,
   phone: true,
   email: true,
   city: true,
@@ -27,7 +27,7 @@ type ContactRow = {
   legalName: string | null;
   document: string | null;
   personType: Contact["personType"];
-  contactType: Contact["contactType"];
+  contactTypes: Contact["contactTypes"];
   phone: string | null;
   email: string | null;
   city: string | null;
@@ -43,7 +43,7 @@ function fromDatabase(row: ContactRow): Contact {
 // Os seis campos sempre presentes (vazios como ""), ou null quando nenhum foi
 // preenchido — quem lê bankDetails não precisa checar campo a campo.
 function bankDetailsToDatabase(input: ContactInput): BankDetails | null {
-  if (input.contactType !== "BENEFICIARY" || !input.bankDetails) return null;
+  if (!input.contactTypes.includes("BENEFICIARY") || !input.bankDetails) return null;
   const { pixKey, bank, branchNumber, accountNumber, accountType, accountHolder } = input.bankDetails;
   const details: BankDetails = {
     pixKey: pixKey ?? "",
@@ -65,7 +65,8 @@ function toDatabase(input: ContactInput) {
     // contatos podem ficar sem documento.
     document: input.document || null,
     personType: input.personType,
-    contactType: input.contactType,
+    // Sempre na ordem de CONTACT_TYPES: o primeiro é o tipo principal.
+    contactTypes: sortContactTypes(input.contactTypes),
     phone: input.phone || null,
     email: input.email || null,
     city: input.city || null,
@@ -117,7 +118,7 @@ export async function createContact(
 export async function createQuickContact(
   organizationId: string,
   name: string,
-  contactType: Contact["contactType"],
+  contactType: Contact["contactTypes"][number],
 ): Promise<Contact> {
   const row = await withOrganization(organizationId, (tx) =>
     tx.contact.create({
@@ -126,7 +127,7 @@ export async function createQuickContact(
         name,
         document: null,
         personType: "INDIVIDUAL",
-        contactType,
+        contactTypes: [contactType],
       },
       select: FIELDS,
     }),
@@ -142,19 +143,23 @@ export async function updateContact(
   const row = await withOrganization(organizationId, async (tx) => {
     const current = await tx.contact.findUnique({
       where: { id },
-      select: { contactType: true, _count: { select: { beneficiaryAllocations: true, payouts: true } } },
+      select: { contactTypes: true, _count: { select: { beneficiaryAllocations: true, payouts: true } } },
     });
     if (!current) throw new NotFound("Contato");
 
-    // Repasses e rateios só enxergam contatos do tipo Favorecido — trocar o
-    // tipo esconderia o que já foi lançado para ele.
+    // Repasses e rateios só enxergam contatos do tipo Favorecido — tirar esse
+    // papel esconderia o que já foi lançado para ele. Acrescentar ou tirar os
+    // outros papéis é livre.
     const { beneficiaryAllocations, payouts } = current._count;
     if (
-      current.contactType === "BENEFICIARY" &&
-      input.contactType !== "BENEFICIARY" &&
+      current.contactTypes.includes("BENEFICIARY") &&
+      !input.contactTypes.includes("BENEFICIARY") &&
       beneficiaryAllocations + payouts > 0
     ) {
-      throw new BusinessError("Este favorecido já tem vendas ou repasses — não dá para trocar o tipo.", "contactType");
+      throw new BusinessError(
+        "Este favorecido já tem vendas ou repasses — não dá para tirar o papel de Favorecido.",
+        "contactTypes",
+      );
     }
 
     if (input.document) await rejectDuplicateDocument(tx, input.document, id);

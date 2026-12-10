@@ -18,10 +18,11 @@ import type { PortalAccess, PortalData, PortalLinkStatus, PortalLinkView } from 
  * simultâneos em "Gerar link" não deixem dois links ativos.
  */
 async function lockBeneficiary(tx: Tx, contactId: string) {
-  const rows = await tx.$queryRaw<{ contact_type: string }[]>`
-    SELECT contact_type::text FROM contacts WHERE id = ${contactId}::uuid FOR UPDATE`
+  const rows = await tx.$queryRaw<{ is_beneficiary: boolean }[]>`
+    SELECT 'BENEFICIARY' = ANY(contact_types) AS is_beneficiary
+    FROM contacts WHERE id = ${contactId}::uuid FOR UPDATE`
   if (rows.length === 0) throw new NotFound("Contato")
-  if (rows[0].contact_type !== "BENEFICIARY") {
+  if (!rows[0].is_beneficiary) {
     throw new BusinessError("Só contatos do tipo Favorecido têm portal.")
   }
 }
@@ -116,10 +117,10 @@ export async function resolvePortalToken(token: string): Promise<PortalAccess | 
     where: { id: linkId },
     include: {
       organization: { select: { name: true, document: true } },
-      contact: { select: { name: true, contactType: true } },
+      contact: { select: { name: true, contactTypes: true } },
     },
   })
-  if (!link || link.revokedAt || link.contact.contactType !== "BENEFICIARY") return null
+  if (!link || link.revokedAt || !link.contact.contactTypes.includes("BENEFICIARY")) return null
 
   return {
     linkId: link.id,
