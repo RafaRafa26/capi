@@ -111,40 +111,68 @@ function Section({
 
 // ------------------------------------------------------------ install guides
 
+function ExternalLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className="font-medium text-foreground underline underline-offset-4"
+    >
+      {children}
+    </a>
+  )
+}
+
 function ClaudeGuide({ serverUrl }: { serverUrl: string }) {
   return (
     <Steps>
       <Step n={1} title="Abra os conectores do Claude">
         <p>
-          Em <Kbd>claude.ai</Kbd> ou no app do Claude para computador, vá em <Kbd>Configurações › Conectores</Kbd> e
-          clique em <Kbd>Adicionar conector personalizado</Kbd>.
+          Acesse{" "}
+          <ExternalLink href="https://claude.ai/customize/connectors">claude.ai/customize/connectors</ExternalLink>{" "}
+          (ou, no Claude, <Kbd>Personalizar › Conectores</Kbd>), clique em <Kbd>+ Adicionar</Kbd> e depois em{" "}
+          <Kbd>Adicionar conector personalizado</Kbd>.
         </p>
       </Step>
-      <Step n={2} title="Informe o nome e o endereço do Capi">
-        <p>
-          Nome: <Kbd>Capi</Kbd>. Endereço (URL do servidor):
-        </p>
+      <Step n={2} title="Cole o endereço do Capi">
+        <p>Cole a URL do servidor e clique em <Kbd>Continuar</Kbd>:</p>
         <CopyField value={serverUrl} label="Endereço do servidor MCP" />
-        <p>Deixe as configurações avançadas em branco e clique em Adicionar.</p>
       </Step>
-      <Step n={3} title="Conecte e autorize">
+      <Step n={3} title="Confira o nome e o login">
         <p>
-          Clique em <Kbd>Conectar</Kbd>. O Claude abre a tela do Capi: entre com seu e-mail e senha, confira as
-          empresas listadas e clique em <Kbd>Permitir</Kbd>.
+          Deixe o nome como <Kbd>Capi</Kbd>. Em <Kbd>Método de login</Kbd>, use <Kbd>OAuth</Kbd> com{" "}
+          <Kbd>Registro automático (DCR)</Kbd> — não precisa de ID nem de segredo de cliente. Clique em{" "}
+          <Kbd>Adicionar</Kbd>.
         </p>
       </Step>
-      <Step n={4} title="Use numa conversa">
+      <Step n={4} title="Conecte e autorize">
         <p>
-          Numa conversa nova, confirme que o Capi está ligado no menu de ferramentas (ícone de controles, abaixo da
-          caixa de mensagem) e pergunte. O conector também aparece no app do Claude no celular.
+          Clique em <Kbd>Conectar</Kbd> no Capi (ou faça a primeira pergunta, e o Claude pede para conectar). A tela do
+          Capi abre: entre com seu e-mail e senha, confira as empresas listadas e clique em <Kbd>Permitir</Kbd>.
         </p>
       </Step>
-      <p className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
-        <span className="font-medium text-foreground">Planos Team e Enterprise:</span> quem administra a organização
-        no Claude adiciona o conector uma vez em <Kbd>Configurações da organização › Conectores</Kbd>; depois cada
-        pessoa clica em Conectar e entra com a própria conta do Capi. Os nomes dos menus podem variar um pouco entre
-        versões do Claude.
-      </p>
+      <Step n={5} title="Use numa conversa">
+        <p>
+          Numa conversa nova, clique no <Kbd>+</Kbd> no canto inferior esquerdo, abra <Kbd>Conectores</Kbd> e deixe o
+          Capi ligado. Depois de conectado, ele também funciona no Claude para computador e no celular.
+        </p>
+      </Step>
+      <div className="flex flex-col gap-2 rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
+        <p>
+          <span className="font-medium text-foreground">Planos Team e Enterprise:</span> quem administra a
+          organização adiciona o Capi uma vez em{" "}
+          <ExternalLink href="https://claude.ai/admin-settings/connectors">
+            Configurações da organização › Conectores
+          </ExternalLink>{" "}
+          (<Kbd>Adicionar › Personalizado › Web</Kbd>). Depois, cada pessoa abre <Kbd>Personalizar › Conectores</Kbd>,
+          clica em <Kbd>Conectar</Kbd> no Capi e entra com a própria conta do Capi.
+        </p>
+        <p>
+          <span className="font-medium text-foreground">Plano Free:</span> permite um conector personalizado. Os nomes
+          dos menus podem variar um pouco entre versões do Claude.
+        </p>
+      </div>
     </Steps>
   )
 }
@@ -167,15 +195,7 @@ function ChatGptGuide({ serverUrl, enabled }: { serverUrl: string; enabled: bool
       <Step n={1} title="Abra os Plug-ins do ChatGPT">
         <p>
           Acesse{" "}
-          <a
-            href="https://chatgpt.com/plugins"
-            target="_blank"
-            rel="noreferrer"
-            className="font-medium text-foreground underline underline-offset-4"
-          >
-            chatgpt.com/plugins
-          </a>
-          , clique no botão <Kbd>+</Kbd> e depois em <Kbd>Adicionar servidor MCP personalizado</Kbd>.
+          <ExternalLink href="https://chatgpt.com/plugins">chatgpt.com/plugins</ExternalLink>, clique no botão <Kbd>+</Kbd> e depois em <Kbd>Adicionar servidor MCP personalizado</Kbd>.
         </p>
       </Step>
       <Step n={2} title="Informe o nome e o endereço do Capi">
