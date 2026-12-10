@@ -44,7 +44,7 @@ export function isValidCodeChallenge(challenge: string | null | undefined): chal
  * Which redirect URIs a client may register. Open registration (DCR) would
  * otherwise let anyone create a "Claude"-looking client that sends a
  * person's code to their own site — so only the hosts in the allowlist
- * (claude.ai and claude.com by default) are accepted over HTTPS, plus
+ * (claude.ai, claude.com and chatgpt.com by default) are accepted over HTTPS, plus
  * loopback over HTTP for local development tools (RFC 8252 §7.3).
  */
 export function isAllowedRedirectUri(uri: string, allowedHosts: readonly string[]): boolean {
@@ -61,7 +61,7 @@ export function isAllowedRedirectUri(uri: string, allowedHosts: readonly string[
 }
 
 export function parseAllowedHosts(value: string | undefined): string[] {
-  const hosts = (value ?? "claude.ai,claude.com")
+  const hosts = (value ?? "claude.ai,claude.com,chatgpt.com")
     .split(",")
     .map((host) => host.trim().toLowerCase())
     .filter(Boolean)

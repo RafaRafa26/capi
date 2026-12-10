@@ -2,17 +2,7 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import {
-  CheckIcon,
-  CopyIcon,
-  EyeIcon,
-  KeyRoundIcon,
-  MessageSquareIcon,
-  PlugZapIcon,
-  ShieldCheckIcon,
-  UnplugIcon,
-  UserCheckIcon,
-} from "lucide-react"
+import { CheckIcon, CopyIcon, PlugZapIcon, UnplugIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { revokeConnectionAction } from "@/app/o/[orgId]/(app)/integrations/actions"
@@ -72,27 +62,6 @@ function CopyField({ value, label }: { value: string; label: string }) {
       <Button type="button" variant="outline" onClick={() => copy(value, "Endereço copiado.")}>
         {copied ? <CheckIcon /> : <CopyIcon />}
         Copiar
-      </Button>
-    </div>
-  )
-}
-
-function CodeBlock({ code, label }: { code: string; label: string }) {
-  const { copied, copy } = useCopy()
-  return (
-    <div className="relative rounded-lg border bg-muted/50">
-      <pre className="overflow-x-auto p-3 pr-12 font-mono text-xs leading-relaxed">
-        <code>{code}</code>
-      </pre>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="absolute top-1.5 right-1.5"
-        aria-label={`Copiar ${label}`}
-        onClick={() => copy(code)}
-      >
-        {copied ? <CheckIcon /> : <CopyIcon />}
       </Button>
     </div>
   )
@@ -180,32 +149,6 @@ function ClaudeGuide({ serverUrl }: { serverUrl: string }) {
   )
 }
 
-function ClaudeCodeGuide({ serverUrl }: { serverUrl: string }) {
-  return (
-    <Steps>
-      <Step n={1} title="Adicione o servidor no terminal">
-        <CodeBlock label="comando" code={`claude mcp add --transport http --scope user capi ${serverUrl}`} />
-        <p>
-          <code className="font-mono text-xs">--scope user</code> deixa o Capi disponível em todos os seus projetos.
-          Sem ele, vale só para a pasta atual.
-        </p>
-      </Step>
-      <Step n={2} title="Autentique">
-        <p>
-          Dentro do Claude Code, digite <code className="font-mono text-xs">/mcp</code>, escolha <Kbd>capi</Kbd> e{" "}
-          <Kbd>Authenticate</Kbd>. O navegador abre a tela do Capi para você entrar e clicar em Permitir.
-        </p>
-      </Step>
-      <Step n={3} title="Pergunte">
-        <p>
-          Útil para cruzar dados do Capi com planilhas e arquivos locais, ou gerar relatórios em CSV e Markdown a
-          partir das consultas.
-        </p>
-      </Step>
-    </Steps>
-  )
-}
-
 function ChatGptGuide({ serverUrl, enabled }: { serverUrl: string; enabled: boolean }) {
   if (!enabled) {
     return (
@@ -241,45 +184,13 @@ function ChatGptGuide({ serverUrl, enabled }: { serverUrl: string; enabled: bool
   )
 }
 
-function OtherAppsGuide({ serverUrl }: { serverUrl: string }) {
+function ComingSoonGuide({ name }: { name: string }) {
   return (
-    <div className="flex flex-col gap-5">
-      <p className="text-muted-foreground">
-        Qualquer aplicativo compatível com MCP por HTTP (Streamable HTTP) e login OAuth pode usar o Capi. Na primeira
-        consulta, o aplicativo abre o navegador para você autorizar.
-      </p>
-      <div className="flex flex-col gap-2">
-        <p className="font-medium">Cursor</p>
-        <p className="text-muted-foreground">
-          Em <code className="font-mono text-xs">~/.cursor/mcp.json</code>:
-        </p>
-        <CodeBlock label="configuração do Cursor" code={JSON.stringify({ mcpServers: { capi: { url: serverUrl } } }, null, 2)} />
-      </div>
-      <div className="flex flex-col gap-2">
-        <p className="font-medium">VS Code (GitHub Copilot)</p>
-        <p className="text-muted-foreground">
-          Em <code className="font-mono text-xs">.vscode/mcp.json</code>:
-        </p>
-        <CodeBlock
-          label="configuração do VS Code"
-          code={JSON.stringify({ servers: { capi: { type: "http", url: serverUrl } } }, null, 2)}
-        />
-      </div>
-      <div className="flex flex-col gap-2">
-        <p className="font-medium">Gemini CLI</p>
-        <p className="text-muted-foreground">
-          Em <code className="font-mono text-xs">~/.gemini/settings.json</code>:
-        </p>
-        <CodeBlock
-          label="configuração do Gemini CLI"
-          code={JSON.stringify({ mcpServers: { capi: { httpUrl: serverUrl } } }, null, 2)}
-        />
-      </div>
-      <p className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
-        <span className="font-medium text-foreground">Experimental.</span> O login funciona quando o aplicativo
-        recebe a autorização num endereço local (localhost). Alguns, como certas versões do Cursor, usam um endereço
-        próprio que o Capi ainda não aceita — nesse caso a tela de autorização mostra “Endereço de retorno não
-        permitido”.
+    <div className="flex flex-col gap-2 rounded-lg border border-dashed p-4 text-muted-foreground">
+      <p className="font-medium text-foreground">Em breve</p>
+      <p>
+        Estamos preparando a conexão do Capi com o {name}. Quando estiver disponível, o passo a passo aparece aqui.
+        Enquanto isso, você pode usar o Capi pelo Claude ou pelo ChatGPT.
       </p>
     </div>
   )
@@ -369,30 +280,65 @@ function Connections({ connections }: { connections: ConnectionRow[] }) {
 
 // ------------------------------------------------------------- what to ask
 
+// Each one shows off a different way of using the MCP — a kind of question,
+// a filter, a follow-up — so trying them teaches what the tools can do.
 const EXAMPLE_PROMPTS = [
-  "Me dá um resumo financeiro da empresa hoje: saldos, vencidos e o que vence esta semana.",
-  "Quais contas a receber estão vencidas? Agrupe por cliente e ordene pelo maior valor.",
-  "Quanto tenho em custódia para repassar a cada favorecido?",
-  "Mostre o extrato da conta principal em novembro e explique as cinco maiores saídas.",
-  "Quais transações do extrato ainda não foram conciliadas? Sugira com quais lançamentos elas batem.",
-  "Monte uma tabela do que vence nos próximos 15 dias, separando a receber e a pagar.",
+  {
+    label: "Visão geral",
+    prompt: "Como está o financeiro da empresa hoje? Quero o saldo de cada conta, o total vencido e o que vence esta semana.",
+  },
+  {
+    label: "Cobrança",
+    prompt: "Liste as contas a receber vencidas há mais de 30 dias, agrupadas por cliente, com o total de cada um.",
+  },
+  {
+    label: "Filtros",
+    prompt: "Quais contas a pagar acima de R$ 5.000 vencem até o fim do mês? Mostre em uma tabela com data, fornecedor e valor.",
+  },
+  {
+    label: "Detalhe de um lançamento",
+    prompt:
+      "Encontre a última parcela paga por [nome do cliente] e me diga como ela foi liquidada: data, conta, juros, multa e desconto.",
+  },
+  {
+    label: "Repasses",
+    prompt:
+      "Quanto cada favorecido tem a receber de repasse hoje? Depois mostre o extrato de quem tem o maior saldo nos últimos 60 dias.",
+  },
+  {
+    label: "Extrato bancário",
+    prompt:
+      "Mostre o extrato da conta [nome da conta] no mês passado: entradas, saídas, saldo final e as cinco maiores saídas.",
+  },
+  {
+    label: "Conciliação",
+    prompt:
+      "Quais transações do extrato ainda não foram conciliadas? Para cada uma, procure lançamentos em aberto com valor e data parecidos.",
+  },
+  {
+    label: "Análise por categoria",
+    prompt:
+      "Quanto foi pago em cada categoria de despesa nos últimos 3 meses? Monte um gráfico comparando mês a mês e aponte o que mais cresceu.",
+  },
 ]
 
-function PromptCard({ prompt }: { prompt: string }) {
+function PromptCard({ label, prompt }: { label: string; prompt: string }) {
   const { copied, copy } = useCopy()
   return (
     <button
       type="button"
-      onClick={() => copy(prompt, "Pergunta copiada. Cole no Claude.")}
-      className="group flex items-start gap-3 rounded-lg border p-3 text-left text-sm transition-colors hover:bg-muted/50"
+      onClick={() => copy(prompt, "Pergunta copiada. Cole no seu assistente.")}
+      className="group flex flex-col gap-1.5 rounded-lg border p-3 text-left text-sm transition-colors hover:bg-muted/50"
     >
-      <MessageSquareIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-      <span className="flex-1">{prompt}</span>
-      {copied ? (
-        <CheckIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-      ) : (
-        <CopyIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
-      )}
+      <span className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium text-muted-foreground">{label}</span>
+        {copied ? (
+          <CheckIcon className="size-3.5 shrink-0 text-muted-foreground" />
+        ) : (
+          <CopyIcon className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+        )}
+      </span>
+      <span>{prompt}</span>
     </button>
   )
 }
@@ -417,49 +363,11 @@ function ToolList({ tools }: { tools: McpToolInfo[] }) {
 
 // --------------------------------------------------------------------- page
 
-const HOW_IT_WORKS = [
-  {
-    title: "Você adiciona o Capi",
-    text: "No Claude (ou outro assistente), cole o endereço do servidor do Capi como conector.",
-  },
-  {
-    title: "Você autoriza",
-    text: "O Capi pede seu login e mostra o que será liberado. Nenhuma senha é entregue ao assistente.",
-  },
-  {
-    title: "Você pergunta",
-    text: "O assistente consulta o Capi na hora e responde com os mesmos números que você vê nas telas.",
-  },
-]
-
-const SAFEGUARDS = [
-  {
-    icon: EyeIcon,
-    title: "Somente leitura",
-    text: "O assistente consulta lançamentos, extratos, saldos, contatos e repasses. Não cria, altera nem exclui nada.",
-  },
-  {
-    icon: UserCheckIcon,
-    title: "O mesmo acesso que você",
-    text: "Ele só enxerga as empresas em que você participa. Se você sair de uma empresa, o acesso a ela é cortado na hora.",
-  },
-  {
-    icon: KeyRoundIcon,
-    title: "Login sem compartilhar senha",
-    text: "A autorização usa OAuth: o assistente recebe uma chave temporária, renovada sozinha e cancelada após 30 dias sem uso.",
-  },
-  {
-    icon: ShieldCheckIcon,
-    title: "Seus dados na conversa",
-    text: "O que o assistente consulta passa a fazer parte da conversa e segue a política de privacidade do provedor de IA (no Claude, a da Anthropic).",
-  },
-]
-
 const GUIDE_TABS = [
-  { value: "claude", label: "Claude" },
-  { value: "claude-code", label: "Claude Code" },
-  { value: "chatgpt", label: "ChatGPT" },
-  { value: "others", label: "Outros apps" },
+  { value: "claude", label: "Claude", soon: false },
+  { value: "chatgpt", label: "ChatGPT", soon: false },
+  { value: "gemini", label: "Gemini", soon: true },
+  { value: "grok", label: "Grok", soon: true },
 ] as const
 
 export function IntegrationsView({
@@ -475,44 +383,30 @@ export function IntegrationsView({
 }) {
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-10 p-4 pb-16">
-      {/* Hero */}
       <Card>
-        <CardContent className="flex flex-col gap-5 py-5">
-          <div className="flex items-start gap-4">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <PlugZapIcon className="size-5" />
-            </span>
-            <div className="flex flex-col gap-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg font-semibold">Capi no Claude</h2>
-                <Badge variant="secondary">MCP</Badge>
-              </div>
-              <p className="text-sm text-muted-foreground">
-                Pergunte ao Claude sobre o financeiro da empresa — contas a receber e a pagar, extratos, conciliação e
-                repasses — e ele responde com os dados do Capi, na hora. A ligação usa o{" "}
-                <span className="font-medium text-foreground">MCP (Model Context Protocol)</span>, o padrão aberto
-                para conectar assistentes de IA a sistemas.
-              </p>
+        <CardContent className="flex items-start gap-4 py-5">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <PlugZapIcon className="size-5" />
+          </span>
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-lg font-semibold">Capi no seu assistente de IA</h2>
+              <Badge variant="secondary">MCP</Badge>
             </div>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <p className="text-xs font-medium text-muted-foreground">Endereço do servidor MCP</p>
-            <CopyField value={serverUrl} label="Endereço do servidor MCP" />
+            <p className="text-sm text-muted-foreground">
+              Converse com o Claude ou o ChatGPT sobre o financeiro da empresa — contas a receber e a pagar, extratos,
+              conciliação e repasses — e ele responde com os dados do Capi, na hora. A ligação usa o{" "}
+              <span className="font-medium text-foreground">MCP (Model Context Protocol)</span>, o padrão aberto para
+              conectar assistentes a sistemas.
+            </p>
+            <p className="text-sm text-muted-foreground">
+              <span className="font-medium text-foreground">Como funciona:</span> você adiciona o Capi como conector no
+              assistente, entra com seu login do Capi para autorizar e pergunta em português. O assistente só consulta
+              — não altera nada — e enxerga apenas as empresas e os dados que você já vê aqui.
+            </p>
           </div>
         </CardContent>
       </Card>
-
-      <Section title="Como funciona">
-        <ol className="grid gap-3 sm:grid-cols-3">
-          {HOW_IT_WORKS.map((step, index) => (
-            <li key={step.title} className="flex flex-col gap-1.5 rounded-lg border p-3">
-              <span className="text-xs font-semibold text-muted-foreground">Passo {index + 1}</span>
-              <p className="text-sm font-medium">{step.title}</p>
-              <p className="text-xs text-muted-foreground">{step.text}</p>
-            </li>
-          ))}
-        </ol>
-      </Section>
 
       <Section title="Instalar" description="Escolha onde você quer usar o Capi.">
         <Card>
@@ -522,20 +416,21 @@ export function IntegrationsView({
                 {GUIDE_TABS.map((tab) => (
                   <TabsTrigger key={tab.value} value={tab.value} className="sm:px-3">
                     {tab.label}
+                    {tab.soon && <span className="text-[10px] font-normal text-muted-foreground">em breve</span>}
                   </TabsTrigger>
                 ))}
               </TabsList>
               <TabsContent value="claude">
                 <ClaudeGuide serverUrl={serverUrl} />
               </TabsContent>
-              <TabsContent value="claude-code">
-                <ClaudeCodeGuide serverUrl={serverUrl} />
-              </TabsContent>
               <TabsContent value="chatgpt">
                 <ChatGptGuide serverUrl={serverUrl} enabled={chatGptEnabled} />
               </TabsContent>
-              <TabsContent value="others">
-                <OtherAppsGuide serverUrl={serverUrl} />
+              <TabsContent value="gemini">
+                <ComingSoonGuide name="Gemini" />
+              </TabsContent>
+              <TabsContent value="grok">
+                <ComingSoonGuide name="Grok" />
               </TabsContent>
             </Tabs>
           </CardContent>
@@ -549,10 +444,10 @@ export function IntegrationsView({
         <Connections connections={connections} />
       </Section>
 
-      <Section title="Experimente perguntar" description="Clique para copiar e cole numa conversa com o Capi ligado.">
+      <Section title="Experimente perguntar" description="Cada pergunta mostra um jeito diferente de usar o Capi. Clique para copiar, troque o que estiver entre colchetes e cole na conversa.">
         <div className="grid gap-2 sm:grid-cols-2">
-          {EXAMPLE_PROMPTS.map((prompt) => (
-            <PromptCard key={prompt} prompt={prompt} />
+          {EXAMPLE_PROMPTS.map((example) => (
+            <PromptCard key={example.label} {...example} />
           ))}
         </div>
       </Section>
@@ -564,19 +459,6 @@ export function IntegrationsView({
         <ToolList tools={tools} />
       </Section>
 
-      <Section title="Segurança e privacidade">
-        <div className="grid gap-3 sm:grid-cols-2">
-          {SAFEGUARDS.map(({ icon: Icon, title, text }) => (
-            <div key={title} className="flex gap-3 rounded-lg border p-3">
-              <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-              <div className="flex flex-col gap-1">
-                <p className="text-sm font-medium">{title}</p>
-                <p className="text-xs text-muted-foreground">{text}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </Section>
     </div>
   )
 }
