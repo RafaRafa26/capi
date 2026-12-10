@@ -33,7 +33,7 @@ export default async function AuthorizePage({ searchParams }: PageProps<"/oauth/
     if (parsed.redirect) redirect(parsed.redirect)
     return (
       <AuthShell title="Não foi possível autorizar" description={parsed.error}>
-        <p className="text-sm text-muted-foreground">Volte ao Claude e tente conectar o Capi novamente.</p>
+        <p className="text-sm text-muted-foreground">Volte ao assistente e tente conectar o Capi novamente.</p>
       </AuthShell>
     )
   }
@@ -63,8 +63,8 @@ export default async function AuthorizePage({ searchParams }: PageProps<"/oauth/
         <li className="flex gap-3">
           <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
           <span>
-            Para parar, remova o conector no Claude. O acesso expira sozinho após 30 dias sem uso, e perder o
-            acesso a uma empresa no Capi corta o acesso dela na hora.
+            Para parar, remova o conector no assistente ou desconecte em Configurações › Integrações no Capi. O acesso
+            expira sozinho após 30 dias sem uso, e perder o acesso a uma empresa no Capi corta o acesso dela na hora.
           </span>
         </li>
       </ul>

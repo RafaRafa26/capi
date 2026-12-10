@@ -13,6 +13,7 @@ const titles: Record<string, string> = {
   "/categories": "Categorias",
   "/markers": "Marcadores",
   "/members": "Membros",
+  "/integrations": "Integrações",
 }
 
 function resolveTitle(pathname: string): string | null {

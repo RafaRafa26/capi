@@ -18,6 +18,7 @@ describe("oauth domain", () => {
     const hosts = parseAllowedHosts(undefined)
     expect(isAllowedRedirectUri("https://claude.ai/api/mcp/auth_callback", hosts)).toBe(true)
     expect(isAllowedRedirectUri("https://claude.com/api/mcp/auth_callback", hosts)).toBe(true)
+    expect(isAllowedRedirectUri("https://chatgpt.com/connector_platform_oauth_redirect", hosts)).toBe(true)
     expect(isAllowedRedirectUri("http://localhost:6274/oauth/callback", hosts)).toBe(true)
     expect(isAllowedRedirectUri("http://claude.ai/callback", hosts)).toBe(false)
     expect(isAllowedRedirectUri("https://claude.ai.evil.com/callback", hosts)).toBe(false)

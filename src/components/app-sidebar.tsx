@@ -25,6 +25,7 @@ import {
   ArrowDownRightIcon,
   ArrowUpRightIcon,
   UserCogIcon,
+  PlugZapIcon,
 } from "lucide-react"
 
 const navFinanceiro = [
@@ -41,7 +42,10 @@ const navCadastros = [
   { title: "Marcadores", url: "/markers", icon: <BookmarkIcon /> },
 ]
 
-const navConfiguracoes = [{ title: "Membros", url: "/members", icon: <UserCogIcon /> }]
+const navConfiguracoes = [
+  { title: "Membros", url: "/members", icon: <UserCogIcon /> },
+  { title: "Integrações", url: "/integrations", icon: <PlugZapIcon /> },
+]
 
 export interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   organizationId: string
